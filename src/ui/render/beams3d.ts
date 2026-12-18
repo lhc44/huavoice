@@ -128,6 +128,8 @@ export class Beams {
   private readonly batches: Batch[];
   /** every line added from now on is this bright (1: as given): a renderer dims a part of what it draws */
   gain = 1;
+  /** Per-character material palette, never global UI colors. */
+  palette:Readonly<Record<string,string>>|null=null;
   /** lines fade out going down to height `y` and vanish below it, over `band` (body cm): a head
    *  whose neck gives way to a body drawn under it */
   fade: { y: number; band: number } | null = null;
@@ -166,6 +168,7 @@ export class Beams {
   /** a polyline through the first n points of a flat xyz array */
   line(a: ArrayLike<number>, n: number, color: string, width: number, o: Beam3Opts = {}): void {
     if (n < 2) return;
+    color=this.palette?.[color]??color;
     const al = o.alpha ?? 1;
     this.strokes(a, n, rgb(color), al, this.batch(width), o.close ?? false);
     if (o.hot) this.strokes(a, n, rgb(core(color)), al, this.batch(width * 0.42), o.close ?? false);
@@ -177,7 +180,7 @@ export class Beams {
 
   /** one segment */
   seg(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: string, width: number, alpha = 1): void {
-    const [r, g, b] = rgb(color);
+    const [r, g, b] = rgb(this.palette?.[color]??color);
     this.put(this.batch(width), x0, y0, z0, x1, y1, z1, r * alpha, g * alpha, b * alpha);
   }
 

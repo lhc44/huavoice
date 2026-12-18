@@ -116,7 +116,7 @@ export function speakPhrases(phrases: { segments: Segment[]; intonation?: "state
  * resolves. Says nothing (null) if stopped meanwhile (the tab or the body changing) or asked to say
  * something else; a rebuild of the audio done meanwhile doesn't stop it.
  */
-export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; dialect?: DialectPreset; body: BodyMix; rate: number; f0: number; profile?: MandarinProfile; beforeSchedule?:()=>void; onPrepared?:(render:SpeechRenderPlan)=>void }, ready?: () => Promise<void>): Promise<SpokenPlan | null> {
+export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; dialect?: DialectPreset; body: BodyMix; rate: number; f0: number; profile?: MandarinProfile; beforeSchedule?:()=>void|Promise<void>; onPrepared?:(render:SpeechRenderPlan)=>void }, ready?: () => Promise<void>): Promise<SpokenPlan | null> {
   const token = ++speakToken;
   await ready?.();
   if (token !== speakToken || !text.trim()) return null;
@@ -134,8 +134,17 @@ export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; di
     if(precise)phrases=correctLexicalTones(phrases);
   }
   if (!phrases.length) return null;
-  o.beforeSchedule?.();
-  return speakPhrases(mandarin?mandarinProsody(phrases,profile):phrases,{...o,lang,retroflex:mandarin&&["v7","v8"].includes(profile),mandarinPrecision:mandarin&&profile==="v8",mandarinVowels:mandarin&&["v4","v5","v6","v7","v8"].includes(profile),speechSource:mandarin&&["v5","v6","v7","v8"].includes(profile)&&phrases.some(p=>p.segments.some(s=>s.pitch?.length))?speechSource(o.body):undefined,englishSpeech:o.ipa || (!mandarin && lang === "en")});
+  const prepared=mandarin?mandarinProsody(phrases,profile):phrases;
+  const options={...o,lang,retroflex:mandarin&&["v7","v8"].includes(profile),mandarinPrecision:mandarin&&profile==="v8",mandarinVowels:mandarin&&["v4","v5","v6","v7","v8"].includes(profile),speechSource:mandarin&&["v5","v6","v7","v8"].includes(profile)&&phrases.some(p=>p.segments.some(s=>s.pitch?.length))?speechSource(o.body):undefined,englishSpeech:o.ipa || (!mandarin && lang === "en")};
+  if(!o.beforeSchedule)return speakPhrases(prepared,options);
+  const draft=speakPhrases(prepared,{...options,onPrepared:()=>{}});
+  if(!draft.plan.segments.length||!draft.plan.gestures.length||draft.plan.gestures.length>4000||draft.plan.end>300)throw Error("朗读为空或超过单次录制上限");
+  await o.beforeSchedule();
+  if(token!==speakToken)return null;
+  const id=engine.schedule(draft.plan,true,options.speechSource);
+  current={...draft,id};
+  for(const l of listeners)l(current);
+  return current;
 }
 
 /** The player stops speech (Stop, the tab, the body): what is being said, and text still waiting. */

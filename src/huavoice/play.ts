@@ -40,7 +40,7 @@ export async function playImportedSong(song:Song,hooks:TuneHooks={}){
   if(hooks.onPrepared){hooks.onPrepared(plan,source);return;}
   useImportedSong.setState({song});
   useSing.getState().setLyrics(song.notes.filter(n=>n.midi!==0).map(n=>n.lyric==="~"?" - ":n.lyric).join(""));
-  if(g===generation)scheduleImportedPlan(plan,events,source,hooks);
+  if(g===generation)await scheduleImportedPlan(plan,events,source,hooks);
 }
 export async function importSpeech(p:{text:string;voice:"male"|"female"|"child";rate:number;pitchHz?:number}){
   stopImport(); const s=useStore.getState();s.setMode("speak");useSing.getState().setLang("zh");s.setBody(PRESETS[p.voice]);s.setSource({f0:p.pitchHz??defaultF0(PRESETS[p.voice])});useSpeech.getState().edit({text:p.text,ipa:false,rate:p.rate});

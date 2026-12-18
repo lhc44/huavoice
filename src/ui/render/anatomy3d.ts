@@ -678,6 +678,7 @@ export class Anatomy3D {
   centred = false;
   /** how it's drawn (see HeadDrawing): the app's head unless a body wears it */
   drawing: HeadDrawing = { ...APP_DRAWING };
+  setSkinPalette(p:Readonly<Record<string,string>>|null){this.beams.palette=p;}
   /** which way the turned home view shows the face: 1 to the right, −1 to the left (a duet's
    *  second head, so the two sing towards each other) */
   facing: 1 | -1 = 1;
@@ -793,6 +794,10 @@ export class Anatomy3D {
       out[3 * i + 1] = y;
       out[3 * i + 2] = z + dz;
     }
+  }
+
+  skinLipPatch(model:VoiceModel,a:HumanArtic){
+    return this.lipPatch(this.restFor(model),model,model.frame(a),a,jawAngle(model,a.jaw));
   }
 
   /** the lips' patch (rest pose): between two heights, this far to each side, on the front */

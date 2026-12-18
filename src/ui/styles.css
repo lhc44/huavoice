@@ -2917,3 +2917,5 @@ html.in-browser .resize-grip {
 @media(max-width:760px){.hv-studio{top:auto;bottom:10px;max-height:72dvh}.view-toggles{flex-wrap:wrap}.topbar-right{flex-wrap:wrap}}
 
 .hv-modal select{background:#102632;border:1px solid #3487c4;color:#eaf7ff;padding:8px;font:inherit;max-width:100%}.hv-studio button{white-space:normal}.view-toggles .menu select{max-width:140px}html[lang=zh-CN] .ipa-chart th{white-space:normal;line-height:1.25}
+
+.hv-text-preview{font-weight:700;font-size:18px;white-space:nowrap}.hv-text-preview.rainbow{background:linear-gradient(100deg,#ff77a2,#ffdc70,#6df6c6,#65aaff,#cd94ff);background-clip:text;color:transparent}.hv-text-preview.neon{color:#effcff;text-shadow:0 0 8px #18dfff,0 0 2px #358eff}.hv-text-preview.gold{color:#ffdf95;text-shadow:0 1px #a56d24}.hv-text-preview.white{color:white}

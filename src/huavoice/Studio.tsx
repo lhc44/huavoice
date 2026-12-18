@@ -8,16 +8,18 @@ import {engine} from "../audio/AudioEngine.ts";
 import {useStore} from "../ui/store.ts";
 import {useSing,playTune,stopSinging} from "../ui/singing.ts";
 import {useSpeech,speakText,speakingNow,stopSpeaking,currentPlan} from "../ui/speech.ts";
-import {Clip,canRecord,type ClipOptions} from "../song/record.ts";
+import {Clip,canRecord,type ClipOptions,type TextEffect} from "../song/record.ts";
 import {AudioTake,decode,encodeWav,download,trimVideo} from "./media.ts";
 type Take=Clip|AudioTake;
 type Saved={file:File;url:string;duration:number};
 export function Studio(){
  const en=useLocale(s=>s.locale)==="en",l=(zh:string,eng:string)=>en?eng:zh;
  const imported=useImportedSong(s=>s.song);
- const mode=useStore(s=>s.mode),[open,setOpen]=useState(false),[format,setFormat]=useState<"video"|"audio">("video"),[ratio,setRatio]=useState<NonNullable<ClipOptions["ratio"]>>("9:16"),[sub,setSub]=useState(true),[mark,setMark]=useState(true),[title,setTitle]=useState(""),[background,setBackground]=useState("#000000");
+ const mode=useStore(s=>s.mode),[open,setOpen]=useState(false),[format,setFormat]=useState<"video"|"audio">("video"),[ratio,setRatio]=useState<NonNullable<ClipOptions["ratio"]>>("9:16"),[sub,setSub]=useState(true),[mark,setMark]=useState(true),[title,setTitle]=useState(""),[background,setBackground]=useState("#000000"),[textEffect,setTextEffect]=useState<TextEffect>("classic");
  const [status,setStatus]=useState(""),[active,setActive]=useState(false),[busy,setBusy]=useState(false),[elapsed,setElapsed]=useState(0),[saved,setSaved]=useState<Saved|null>(null),[range,setRange]=useState<[number,number]>([0,0]),[audio,setAudio]=useState<AudioBuffer|null>(null),[trimming,setTrimming]=useState(false);
  const [offline,setOffline]=useState<number|null>(null);const worker=useRef<Worker|null>(null);
+ const releaseStream=useRef<(()=>void)|null>(null);
+ const unpin=()=>{releaseStream.current?.();releaseStream.current=null;};
  const take=useRef<Take|null>(null),token=useRef(0),timer=useRef<ReturnType<typeof setInterval>|null>(null),began=useRef(0),media=useRef<HTMLMediaElement|null>(null),abort=useRef<AbortController|null>(null),url=useRef<string|null>(null),alive=useRef(true);
  const clear=()=>{if(timer.current)clearInterval(timer.current);timer.current=null;};
  const finish=async()=>{
@@ -25,44 +27,55 @@ export function Studio(){
   take.current=null;clear();setActive(false);setBusy(true);
   const duration=(performance.now()-began.current)/1000;const gen=token.current;
   try{
-   const file=await c.stop("huavoice-"+Date.now());
+   let file=await c.stop("huavoice-"+Date.now()).finally(unpin),length=duration,note=l("录制完成","Recording complete");
+   if(file.type.startsWith("video/")){
+    setStatus(l("正在整理标准 MP4…","Finalizing standard MP4…"));
+    try{const result=await (await import("./mp4.ts")).standardMP4(file);file=result.file;length=result.duration;note=l("标准 MP4 · H.264/AAC · 已完成","Standard MP4 · H.264/AAC · complete");}
+    catch(e){console.warn(e);note=l("已保留原始视频；本机无法整理为标准 H.264/AAC MP4。","Original video retained; standard H.264/AAC MP4 unavailable on this device.");}
+   }
    if(!alive.current||gen!==token.current)return;
    if(url.current)URL.revokeObjectURL(url.current);
-   const next=URL.createObjectURL(file);url.current=next;setSaved({file,url:next,duration});setRange([0,duration]);setAudio(null);setStatus(l("录制完成","Recording complete"));
+   const next=URL.createObjectURL(file);url.current=next;setSaved({file,url:next,duration:length});setRange([0,length]);setAudio(null);setStatus(note);
    void decode(file).then(a=>{if(alive.current&&url.current===next)setAudio(a);}).catch(()=>{});
   }catch(e){if(alive.current)setStatus(String(e));}finally{if(alive.current&&gen===token.current)setBusy(false);}
  };
- const startTake=()=>{
+ const startTake=async()=>{
   if(take.current)throw Error("Recording in progress");
+  releaseStream.current=await engine.pinRecordingStream();
   const stream=engine.recordStream();if(!stream)throw Error(l("音频尚未启动","Audio not ready"));
   const face=()=>document.querySelector<HTMLCanvasElement>(".screen.left .anatomy canvas");
   if(format==="video"&&(!canRecord()||!face()))throw Error(l("当前浏览器或画布不支持视频录制","Video capture unavailable"));
-  take.current=format==="video"?new Clip(face,stream,{ratio,title,subtitles:sub,watermark:mark,background}):new AudioTake(stream);
-  began.current=performance.now();setElapsed(0);setActive(true);setStatus("");clear();
-  timer.current=setInterval(()=>{const secs=(performance.now()-began.current)/1000;setElapsed(secs);if(secs>=300)void finish();},200);
+  take.current=format==="video"?new Clip(face,stream,{ratio,title,subtitles:sub,watermark:mark,background,textEffect}):new AudioTake(stream);
+  const c=take.current;let timeout:ReturnType<typeof setTimeout>|undefined;
+  try{await Promise.race([c.ready,new Promise<never>((_,reject)=>{timeout=setTimeout(()=>reject(Error(l("录制编码器启动超时","Recorder startup timed out"))),8000);})]);}finally{clearTimeout(timeout);}
+  // Let the existing canvas paint a clean frame before starting the utterance.
+  await new Promise<void>(resolve=>setTimeout(resolve,100));
+  if(take.current!==c)throw Error("Recording cancelled");
+  began.current=performance.now()-100;setElapsed(0);setActive(true);setStatus("");clear();
+  timer.current=setInterval(()=>{const secs=(performance.now()-began.current)/1000;setElapsed(secs);if(secs>=300||take.current?.stopped)void finish();},200);
  };
  const ready=async()=>{await useStore.getState().start();if(!useStore.getState().started)throw Error(l("音频启动失败","Audio startup failed"));};
  const run=async(full:boolean,importedScore=false)=>{
   if(active||busy)return;setBusy(true);setStatus("");const n=++token.current;
   try{
-   if(!full){await ready();if(n!==token.current)return;startTake();return;}
+   if(!full){await ready();if(n!==token.current)return;await startTake();return;}
    stopSpeaking();stopSinging();
    await ready();await engine.quiet();if(n!==token.current)return;
    const st=useStore.getState(),s=useSing.getState();
    if(st.mode==="sing"){
-    const hooks={onStart:()=>{if(n!==token.current)throw Error("Cancelled");startTake();},onEnd:()=>{if(token.current===n)void finish();},onStop:()=>{if(token.current===n)void finish();}};
+    const hooks={onStart:()=>{if(n!==token.current)throw Error("Cancelled");return startTake();},onEnd:()=>{if(token.current===n)void finish();},onStop:()=>{if(token.current===n)void finish();}};
     const ok=importedScore&&imported?(await playImportedSong(imported,hooks),true):await playTune(s.tune,st.body,undefined,hooks,"v8");
     if(!ok)throw Error(l("没有可录制的曲谱","No song to record"));
    }else if(st.mode==="speak"){
     const speech=useSpeech.getState();
-    const p=await speakText(speech.text,{ipa:speech.ipa,lang:s.lang,dialect:s.dialect,body:st.body,rate:speech.rate,f0:st.source.f0,profile:"v8",beforeSchedule:()=>{if(n!==token.current)throw Error("Cancelled");startTake();}});
+    const p=await speakText(speech.text,{ipa:speech.ipa,lang:s.lang,dialect:s.dialect,body:st.body,rate:speech.rate,f0:st.source.f0,profile:"v8",beforeSchedule:()=>{if(n!==token.current)throw Error("Cancelled");return startTake();}});
     if(!p)throw Error(l("请输入朗读文字","Enter text"));
     clear();timer.current=setInterval(()=>{const secs=(performance.now()-began.current)/1000;setElapsed(secs);
-     if(currentPlan()?.id!==p.id||!speakingNow()||secs>=300){clear();setTimeout(()=>{if(token.current===n)void finish();},250);}},150);
+     if(currentPlan()?.id!==p.id||!speakingNow()||take.current?.stopped||secs>=300||(currentPlan()?.offset===null&&secs>8)){clear();setTimeout(()=>{if(token.current===n)void finish();},250);}},150);
    }else throw Error(l("请切换到朗读或演唱","Choose speech or singing"));
-  }catch(e){take.current?.cancel();take.current=null;clear();setActive(false);setStatus(String(e));}finally{if(n===token.current)setBusy(false);}
+  }catch(e){take.current?.cancel();unpin();take.current=null;clear();setActive(false);setStatus(String(e));}finally{if(n===token.current)setBusy(false);}
  };
- useEffect(()=>{alive.current=true;return()=>{alive.current=false;token.current++;clear();take.current?.cancel();abort.current?.abort();worker.current?.terminate();if(url.current)URL.revokeObjectURL(url.current);};},[]);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;token.current++;clear();take.current?.cancel();unpin();abort.current?.abort();worker.current?.terminate();if(url.current)URL.revokeObjectURL(url.current);};},[]);
  // Stop and preserve a partial take if the main mode changes.
  useEffect(()=>{if(take.current)void finish();},[mode]);
  function duration(d:number){if(!saved||!Number.isFinite(d)||d<=0||Math.abs(d-saved.duration)<.02)return;setSaved({...saved,duration:d});setRange([0,d]);}
@@ -71,7 +84,7 @@ export function Studio(){
  const exportAudio=async(trim:boolean)=>{if(!saved)return;try{const a=audio??await decode(saved.file);setAudio(a);download(encodeWav(a,trim?range[0]:0,trim?range[1]:a.duration),"huavoice"+(trim?"-clip":"")+".wav");}catch(e){setStatus(l("浏览器无法解码该录制格式，可下载原文件。","Cannot decode this format; save the original file.")+" "+String(e));}};
  const exportClip=async()=>{if(!saved||!valid)return;if(!saved.file.type.startsWith("video/"))return exportAudio(true);
   const ctl=new AbortController();abort.current=ctl;setTrimming(true);setStatus(l("正在按选中时长重新编码视频，请保持本页可见","Re-encoding the selected interval; keep this page visible"));
-  try{media.current?.pause();const f=await trimVideo(saved.file,range[0],range[1],ctl.signal);download(f,f.name);setStatus(l("片段已生成","Clip generated"));}catch(e){setStatus(String(e));}finally{abort.current=null;setTrimming(false);}
+  try{media.current?.pause();let f:File;try{f=(await (await import("./mp4.ts")).standardMP4(saved.file,range,ctl.signal)).file;}catch(e){if(ctl.signal.aborted)throw e;f=await trimVideo(saved.file,range[0],range[1],ctl.signal);try{f=(await (await import("./mp4.ts")).standardMP4(f,undefined,ctl.signal)).file;}catch(e){if(ctl.signal.aborted)throw e;console.warn(e);}}download(f,f.name);setStatus(l("片段已生成：","Clip generated: ")+f.name);}catch(e){setStatus(String(e));}finally{abort.current=null;setTrimming(false);}
  };
  const generate=async(importedScore=false)=>{
   if(active||busy||offline!==null)return;stopSpeaking();stopSinging();setBusy(true);setOffline(0);setStatus("");const n=++token.current;
@@ -107,16 +120,17 @@ export function Studio(){
  <header><strong>{l("录制工作台","Recording studio")}</strong><button onClick={()=>setOpen(false)}>{l("收起","Collapse")}</button></header>
  <div className="hv-actions"><button disabled={active||busy} aria-pressed={format==="video"} onClick={()=>setFormat("video")}>{l("视频","Video")}</button><button disabled={active||busy} aria-pressed={format==="audio"} onClick={()=>setFormat("audio")}>{l("纯音频","Audio")}</button></div>
  {format==="video"&&<div className="hv-studio-settings">
- <label>{l("画面比例","Aspect")}<select disabled={active||busy} value={ratio} onChange={e=>setRatio(e.target.value as typeof ratio)}><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
+ <label>{l("画面比例","Aspect")}<select disabled={active||busy} value={ratio} onChange={e=>setRatio(e.target.value as typeof ratio)}><option value="9:16">9:16 {l("（竖屏·抖音）","(Portrait · TikTok)")}</option><option value="16:9">16:9 {l("（横屏）","(Landscape)")}</option><option value="1:1">1:1 {l("（方形）","(Square)")}</option></select></label>
  <label>{l("标题","Title")}<input disabled={active||busy} value={title} maxLength={60} onChange={e=>setTitle(e.target.value)}/></label>
  <label>{l("留白背景","Matte color")}<input disabled={active||busy} type="color" value={background} onChange={e=>setBackground(e.target.value)}/></label>
  <label><input disabled={active||busy} type="checkbox" checked={sub} onChange={e=>setSub(e.target.checked)}/>{l("歌词/文字","Lyrics/text")}</label>
+ {sub&&<label>{l("文字特效","Text effect")}<select disabled={active||busy} value={textEffect} onChange={e=>setTextEffect(e.target.value as TextEffect)}><option value="classic">{l("原版飞字","Classic trail")}</option><option value="rainbow">{l("彩虹流光","Rainbow")}</option><option value="neon">{l("霓虹描边","Neon")}</option><option value="gold">{l("鎏金文字","Gold")}</option><option value="white">{l("电影白字","Cinema white")}</option></select><span className={"hv-text-preview "+textEffect}>{l("华声","Voice")}</span></label>}
  <label><input disabled={active||busy} type="checkbox" checked={mark} onChange={e=>setMark(e.target.checked)}/>{l("华声标识","Brand")}</label>
  </div>}
  <div className="hv-actions">{active?<button onClick={()=>void finish()}>{l("结束并保存","Finish & keep")} · {elapsed.toFixed(1)}s</button>:<><button disabled={busy||trimming||!(mode==="speak"||mode==="sing")} onClick={()=>void run(true)}>{mode==="sing"?l("录制整曲","Record song"):l("录制全文","Record text")}</button><button disabled={busy||trimming} onClick={()=>void run(false)}>{l("手动开始录制","Start manual recording")}</button></>}</div>
  {!active&&<div className="hv-actions"><button disabled={busy||trimming||!(mode==="speak"||mode==="sing")} onClick={()=>void generate()}>{l("直接生成无损 WAV","Generate lossless WAV")}</button>{mode==="sing"&&imported&&<><button disabled={busy||trimming} onClick={()=>void run(true,true)}>{l("录制导入曲：","Record imported: ")}{imported.title}</button><button disabled={busy||trimming} onClick={()=>void generate(true)}>{l("生成导入曲 WAV","Render imported WAV")}</button></>}{offline!==null&&<button onClick={cancelOffline}>{l("取消生成","Cancel render")} {offline}%</button>}</div>}
  <small>{l("只录制合成声与当前人物画布，不使用麦克风。单次最长 5 分钟。","Captures synthetic audio and the current character canvas, no microphone. Maximum 5 minutes.")}</small>
- {saved&&!active&&<div className="hv-take">
+ {saved&&!active&&<div className="hv-take"><small>{saved.file.name} · {(saved.file.size/1048576).toFixed(2)} MB</small>
  {saved.file.type.startsWith("video/")?<video ref={x=>{media.current=x;}} src={saved.url} controls playsInline onLoadedMetadata={e=>duration(e.currentTarget.duration)} onTimeUpdate={e=>{if(e.currentTarget.currentTime>=range[1]-.01)e.currentTarget.pause();}}/>:<audio ref={x=>{media.current=x;}} src={saved.url} controls onLoadedMetadata={e=>duration(e.currentTarget.duration)} onTimeUpdate={e=>{if(e.currentTarget.currentTime>=range[1]-.01)e.currentTarget.pause();}}/>}
  {waveform&&<svg viewBox="0 0 288 70" role="img" aria-label={l("录制波形","Recorded waveform")}>{waveform.map((h,i)=><rect key={i} x={i*3} y={(70-h)/2} width={2} height={h} fill={i/96*saved.duration>=range[0]&&i/96*saved.duration<range[1]?"#67d7e9":"#3b657b"}/>)}</svg>}
  <label>{l("起点","Start")} {range[0].toFixed(2)}s<input type="range" min={0} max={saved.duration} step={.01} value={range[0]} onChange={e=>setRange([Math.min(Number(e.target.value),range[1]-.05),range[1]])}/></label>

@@ -6,11 +6,12 @@
  * face screens leave out their measurements (`recording`), so what you see is what you get.
  */
 
-export interface ClipOptions {ratio?:"9:16"|"16:9"|"1:1";title?:string;watermark?:boolean;background?:string;subtitles?:boolean}
+export type TextEffect="classic"|"rainbow"|"neon"|"gold"|"white";
+export interface ClipOptions {ratio?:"9:16"|"16:9"|"1:1";title?:string;watermark?:boolean;background?:string;subtitles?:boolean;textEffect?:TextEffect}
 export const dimensions=(ratio:ClipOptions["ratio"])=>ratio==="16:9"?[1280,720]:ratio==="1:1"?[900,900]:[720,1280];
 /** the band at the foot that holds the wordmark */
 const FOOT = 150;
-const TYPES = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+const TYPES = ["video/mp4;codecs=avc1.42001f,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
 
 function pickType(): string | null {
   if (typeof MediaRecorder === "undefined" || typeof HTMLCanvasElement === "undefined" || !("captureStream" in HTMLCanvasElement.prototype)) return null;
@@ -41,6 +42,9 @@ export class Clip {
   private video: MediaStreamTrack[] = [];
   /** settles once the recorder has stopped, however it stopped (stop(), cancel(), or a failure) */
   private ended!: Promise<void>;
+  readonly ready:Promise<void>;
+  private started!:()=>void;
+  private startFailed!:(e:Error)=>void;
   /** the recorder reported an error: what it holds isn't a whole clip */
   private failed = false;
 
@@ -50,6 +54,8 @@ export class Clip {
    */
   constructor(source: () => HTMLCanvasElement | null, audio: MediaStream, readonly options:ClipOptions={}) {
     this.type = pickType()!;
+    this.ready=new Promise((resolve,reject)=>{this.started=resolve;this.startFailed=reject;});
+    void this.ready.catch(()=>{});
     recording.owner = this;
     try {
       this.begin(source, audio);
@@ -61,7 +67,7 @@ export class Clip {
 
   private begin(source: () => HTMLCanvasElement | null, audio: MediaStream): void {
     const [W,H]=dimensions(this.options.ratio);
-    const footer=this.options.watermark===false&&!this.options.title?0:Math.min(FOOT,H*.12);
+    const footer=this.options.watermark===false&&!this.options.title?0:Math.min(FOOT,H*.16);
     this.frame.width = W;
     this.frame.height = H;
     const ctx = this.frame.getContext("2d")!;
@@ -76,7 +82,7 @@ export class Clip {
         const k = Math.min(W / sw, (H - footer) / sh);
         ctx.drawImage(src, (W - sw * k) / 2, (H - footer - sh * k) / 2, sw * k, sh * k);
       }
-      if(footer){ctx.fillStyle="#edf6ff";ctx.font="500 26px system-ui, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(this.options.title||"华声 HuaVoice",W/2,H-footer*.63,W*.92);
+      if(footer){ctx.fillStyle="#edf6ff";ctx.font="500 26px system-ui, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(this.options.title||"华声 HuaVoice",W/2,H-footer*(this.options.title&&this.options.watermark!==false?.63:.5),W*.92);
       if(this.options.watermark!==false&&this.options.title){ctx.font="16px system-ui, sans-serif";ctx.fillText("HuaVoice · Mandarin 1.0",W/2,H-footer*.27);}}
       this.raf = requestAnimationFrame(draw);
     };
@@ -86,9 +92,11 @@ export class Clip {
     this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
     // a recorder can also stop by itself (an encoder or resource failure): it lets go of the
     // capture and shows the measurements again then, not when the song ends
-    this.rec.onerror = () => (this.failed = true);
+    this.rec.onstart=()=>this.started();
+    this.rec.onerror = () => {this.failed = true;this.startFailed(Error("视频编码器启动或录制失败"));};
     this.ended = new Promise((resolve) => {
       this.rec.onstop = () => {
+        this.startFailed(Error("视频录制已停止"));
         this.release();
         resolve();
       };
@@ -96,15 +104,18 @@ export class Clip {
     this.rec.start(500);
   }
 
+  get stopped(){return this.rec.state==="inactive";}
+
   /** Finish: the clip as a file named `name` (the extension is added); rejects if the recorder failed. */
   async stop(name: string): Promise<File> {
     cancelAnimationFrame(this.raf);
     // the face screens show their measurements again now, not when the browser hands the file over
     if (recording.owner === this) recording.owner = null;
     if (this.rec.state !== "inactive") this.rec.stop();
-    await this.ended;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    try{await Promise.race([this.ended,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error("Video recorder did not finalize")),12000);})]);}finally{clearTimeout(timer);this.release();}
     if (this.failed || !this.chunks.length) throw new Error("the recording failed");
-    const type = this.type.split(";")[0];
+    const type = (this.rec.mimeType||this.chunks[0].type||this.type).split(";")[0];
     return new File(this.chunks, `${name}.${type === "video/mp4" ? "mp4" : "webm"}`, { type });
   }
 

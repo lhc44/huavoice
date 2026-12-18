@@ -1,14 +1,18 @@
 /** Browser-native recording and local trimming. No microphone or upload. */
 export class AudioTake{
+ readonly ready:Promise<void>;
  private rec:MediaRecorder;private chunks:Blob[]=[];private done:Promise<void>;private error=false;
  constructor(stream:MediaStream){
   const type=["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t));
   this.rec=new MediaRecorder(new MediaStream(stream.getAudioTracks()),type?{mimeType:type}:undefined);
+  this.ready=new Promise((resolve,reject)=>{this.rec.onstart=()=>resolve();this.rec.onerror=()=>{this.error=true;reject(Error("Audio encoder failed"));};});
+  void this.ready.catch(()=>{});
   this.done=new Promise(resolve=>{this.rec.onstop=()=>resolve();});
-  this.rec.ondataavailable=e=>{if(e.data.size)this.chunks.push(e.data);};this.rec.onerror=()=>{this.error=true;};
+  this.rec.ondataavailable=e=>{if(e.data.size)this.chunks.push(e.data);};
   this.rec.start(500);
  }
- async stop(name:string){if(this.rec.state!=="inactive")this.rec.stop();await this.done;if(this.error||!this.chunks.length)throw Error("Audio recording failed");const type=(this.rec.mimeType||this.chunks[0].type||"audio/webm").split(";")[0];return new File(this.chunks,name+(type.includes("mp4")?".m4a":".webm"),{type});}
+ get stopped(){return this.rec.state==="inactive";}
+ async stop(name:string){if(this.rec.state!=="inactive")this.rec.stop();let timer:ReturnType<typeof setTimeout>|undefined;try{await Promise.race([this.done,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error("Audio recorder did not finalize")),12000);})]);}finally{clearTimeout(timer);}if(this.error||!this.chunks.length)throw Error("Audio recording failed");const type=(this.rec.mimeType||this.chunks[0].type||"audio/webm").split(";")[0];return new File(this.chunks,name+(type.includes("mp4")?".m4a":".webm"),{type});}
  cancel(){if(this.rec.state!=="inactive")this.rec.stop();}
 }
 export function encodeWav(audio:AudioBuffer,start=0,end=audio.duration):Blob{
@@ -48,7 +52,7 @@ export async function trimVideo(file:File,start:number,end:number,signal:AbortSi
   if(signal.aborted)throw Error("Cancelled");
   gc.drawImage(video,0,0);
   track=canvas.captureStream(30).getVideoTracks()[0];
-  const type=["video/mp4","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+  const type=["video/mp4;codecs=avc1.42001f,mp4a.40.2","video/mp4","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
   rec=new MediaRecorder(new MediaStream([track,...dest.stream.getAudioTracks()]),type?{mimeType:type,videoBitsPerSecond:5000000}:undefined);
   const chunks:Blob[]=[];const recorder=rec;
   const done=new Promise<void>((resolve,reject)=>{recorder.onstop=()=>resolve();recorder.onerror=()=>reject(Error("Video encoding failed"));});

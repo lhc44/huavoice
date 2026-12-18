@@ -87,10 +87,10 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
     const switchSkin=(id:SkinId)=>{
       if(id===skinId)return;
       skinId=id;const seq=++generation;
-      if(id==="classic"){skin?.dispose();skin=null;r.drawing={...APP_DRAWING};return;}
+      if(id==="classic"){skin?.dispose();skin=null;r.setSkinPalette(null);r.drawing={...APP_DRAWING};return;}
       void loaders[id]().then(mod=>{
         if(disposed||seq!==generation)return;
-        const next=mod.createSkin(r);skin?.dispose();skin=next;r.drawing={...APP_DRAWING,...next.drawing};
+        const next=mod.createSkin(r);skin?.dispose();skin=next;r.setSkinPalette(next.palette??null);r.drawing={...APP_DRAWING,...next.drawing};
       }).catch(e=>{console.error(e);if(seq===generation&&!disposed)useSkin.getState().set("classic");});
     };
     r.centred = !readoutsRef.current;

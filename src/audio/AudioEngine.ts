@@ -62,6 +62,15 @@ export class AudioEngine {
   private loadAt = 0;
   private builtAt = 0;
   private rebuilding = false;
+  private recordingLocks=0;
+  /** A MediaRecorder owns an audio track from this context; keep it alive until stop. */
+  async pinRecordingStream():Promise<()=>void>{
+    const deadline=performance.now()+8000;
+    while(this.rebuilding){if(performance.now()>deadline)throw Error("Audio stream is rebuilding");await new Promise<void>(r=>setTimeout(r,40));}
+    this.recordingLocks++;
+    let released=false;
+    return ()=>{if(!released){released=true;this.recordingLocks=Math.max(0,this.recordingLocks-1);}};
+  }
   private triedLighter = false;
   private statusListeners = new Set<() => void>();
   private rebuiltListeners = new Set<() => void>();
@@ -205,7 +214,7 @@ export class AudioEngine {
     this.loadAt = t;
     if (t - this.builtAt < WARM_UP_MS || this.rebuilding) return;
     this.slowLoad += ((Math.min(MOST, load) - this.slowLoad) * dt) / AVERAGE_S;
-    if (this.slowLoad > OVERLOADED && this.sampleRate > LIGHT_RATE && !this.triedLighter) void this.rebuildLighter();
+    if (this.slowLoad > OVERLOADED && this.sampleRate > LIGHT_RATE && !this.triedLighter && !this.recordingLocks) void this.rebuildLighter();
     else if (this.slowLoad > OVERLOADED) this.setOverloaded(true);
     else if (this.slowLoad < KEEPING_UP) this.setOverloaded(false);
   }

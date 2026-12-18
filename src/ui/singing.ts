@@ -395,7 +395,7 @@ export interface TuneHooks {
   /** Plan without playback, for local lossless audio generation. */
   onPrepared?: (plan:Plan,source?:Partial<VoiceSource>)=>void;
   /** just before it's sent to the voice, after every wait (a throw: it isn't sung) */
-  onStart?: () => void;
+  onStart?: () => unknown;
   /** sung to the end */
   onEnd?: () => void;
   /** stopped before the end, from anywhere (Stop, another tune, the mode or body changing) */
@@ -419,9 +419,9 @@ engine.onPlanned((m) => {
 });
 
 /** Play an imported score through the same timeline and Stop lifecycle as preset tunes. */
-export function scheduleImportedPlan(plan:Plan,events:{midi:number;t0:number;t1:number;syl:Syllable}[],source?:Partial<VoiceSource>,hooks:TuneHooks={}){
+export async function scheduleImportedPlan(plan:Plan,events:{midi:number;t0:number;t1:number;syl:Syllable}[],source?:Partial<VoiceSource>,hooks:TuneHooks={}){
   stopSinging();
-  hooks.onStart?.();
+  await hooks.onStart?.();
   const id=engine.schedule(plan,true,source), parent:number[]=[];
   events.forEach((n,i)=>parent.push(n.syl.melisma&&i>0?parent[i-1]:i));
   const syllables=events.map(n=>n.syl);
@@ -466,7 +466,8 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   const t0 = 0.35;
   const {plan,source}=prepareSong(notes,{body,bpm,t0,vibrato:st.vibrato},profile);
   if(hooks.onPrepared){hooks.onPrepared(plan,source);return true;}
-  hooks.onStart?.();
+  await hooks.onStart?.();
+  if(token!==demoToken)return false;
   const beat = 60 / bpm;
   let t = t0;
   const times = notes.map((n): [number, number] => {
