@@ -1,3 +1,4 @@
+import {speechSource,type SpeechSource} from "../huavoice/natural.ts";
 import {mandarinProsody,getMandarinProfile,type MandarinProfile} from "../huavoice/prosody.ts";
 /**
  * Main-thread speech planning: text/IPA → phrases → gestural plan → worklet. In the plugin Rust plans
@@ -90,10 +91,10 @@ export function transcribe(phrases: { segments: Segment[]; intonation?: string }
   return phrases.map((p) => p.segments.map((s) => (s.stress === 1 ? "ˈ" : s.stress === 2 ? "ˌ" : "") + s.ipa + (s.wordEnd ? " " : "")).join("").trim() + (p.intonation === "question" ? "?" : "")).join(" | ");
 }
 
-export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang; tones?: number[]; mandarinVowels?: boolean }): SpokenPlan {
+export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang; tones?: number[]; mandarinVowels?: boolean; speechSource?: SpeechSource }): SpokenPlan {
   const plan = planPhrases(phrases, { ...o, t0: 0 });
   if (o.tones) applyMandarinTones(plan, wordSpans(phrases, plan), o.tones, o.f0);
-  const id = engine.schedule({ gestures: plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: plan.segments, end: plan.end });
+  const id = engine.schedule({ gestures: plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: plan.segments, end: plan.end },true,o.speechSource);
   current = { plan, offset: null, id, transcription: transcribe(phrases), words: wordSpans(phrases, plan) };
   for (const l of listeners) l(current);
   return current;
@@ -119,7 +120,7 @@ export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; di
   }
   if (!phrases.length) return null;
   const profile=o.profile??getMandarinProfile();
-  return speakPhrases(mandarin?mandarinProsody(phrases,profile):phrases,{...o,lang,mandarinVowels:mandarin&&profile==="v4",englishSpeech:o.ipa || (!mandarin && lang === "en")});
+  return speakPhrases(mandarin?mandarinProsody(phrases,profile):phrases,{...o,lang,mandarinVowels:mandarin&&["v4","v5","v6"].includes(profile),speechSource:mandarin&&["v5","v6"].includes(profile)&&phrases.some(p=>p.segments.some(s=>s.pitch?.length))?speechSource(o.body):undefined,englishSpeech:o.ipa || (!mandarin && lang === "en")});
 }
 
 /** The player stops speech (Stop, the tab, the body): what is being said, and text still waiting. */

@@ -9,7 +9,8 @@
 import { writeGestures, writeSteps, fromUtf8, utf8, CONTROL_KEYS } from "../wasm/wire.ts";
 import { TELE_HEADER, TELE_LABELS, decodeTelemetry, telemetryLength } from "./telemetry.ts";
 import type { ToWorklet, FromWorklet, TelemetryMessage } from "./protocol.ts";
-import type { BodyMix, CreatureTelemetry } from "../wasm/types.ts";
+import {BASE_SPEECH_SOURCE} from "../huavoice/natural.ts";
+import type { BodyMix, CreatureTelemetry, VoiceSource } from "../wasm/types.ts";
 
 // Minimal AudioWorkletGlobalScope typings
 declare const sampleRate: number;
@@ -44,6 +45,27 @@ class ChimeraProcessor extends AudioWorkletProcessor {
   private blocks = 0;
   private load = 0;
   private creature: CreatureInfo | null = null;
+  private baseSource:Partial<VoiceSource>={...BASE_SPEECH_SOURCE};
+  private speechSource:Partial<VoiceSource>|null=null;
+  private speechFrames=0;
+  private applySource(values:Partial<VoiceSource>){
+    const v=this.values();
+    for(const [k,val] of Object.entries(values)){
+      const i=SOURCE_KEYS.indexOf(k);
+      if(i>=0&&val!==undefined)v[i]=typeof val==="boolean"?Number(val):val;
+    }
+    this.x.engine_set_source(this.h);
+  }
+  private restoreSource(){
+    if(!this.speechSource)return;
+    const restore:Partial<VoiceSource>={};
+    for(const k of Object.keys(this.speechSource) as (keyof VoiceSource)[]){
+      const v=this.baseSource[k];
+      if(v!==undefined)Object.assign(restore,{[k]:v});
+    }
+    this.speechSource=null;this.speechFrames=0;
+    this.applySource(restore);
+  }
 
   constructor(options: { processorOptions: { module: WebAssembly.Module } }) {
     super();
@@ -105,6 +127,7 @@ class ChimeraProcessor extends AudioWorkletProcessor {
     const x = this.x, h = this.h;
     switch (m.type) {
       case "body":
+        this.restoreSource();
         x.engine_set_body(h, m.body.female, m.body.child);
         this.postReady();
         break;
@@ -118,12 +141,8 @@ class ChimeraProcessor extends AudioWorkletProcessor {
         break;
       }
       case "source": {
-        const v = this.values();
-        for (const [k, val] of Object.entries(m.values)) {
-          const i = SOURCE_KEYS.indexOf(k);
-          if (i >= 0) v[i] = typeof val === "boolean" ? (val ? 1 : 0) : (val as number);
-        }
-        x.engine_set_source(h);
+        this.baseSource={...this.baseSource,...m.values};
+        this.applySource({...m.values,...(this.speechSource??{})});
         break;
       }
       case "gate":
@@ -133,6 +152,12 @@ class ChimeraProcessor extends AudioWorkletProcessor {
         this.telemetryOn = m.enabled;
         break;
       case "schedule": {
+        if(m.replace)this.restoreSource();
+        if(m.speechSource){
+          this.speechSource=m.speechSource;
+          this.speechFrames=Math.ceil((m.end+(m.lead??.03)+.22)*sampleRate);
+          this.applySource(m.speechSource);
+        }
         // planning happened on the main thread; the engine shifts the gestures onto its clock
         const n = writeGestures(this.mem, x.engine_records(h), m.gestures, MAX_GESTURES);
         const off = x.engine_schedule(h, n, m.lead ?? 0.03, m.replace ? 1 : 0);
@@ -141,6 +166,7 @@ class ChimeraProcessor extends AudioWorkletProcessor {
       }
       case "stopSpeech":
         x.engine_stop_speech(h);
+        this.restoreSource();
         break;
       case "release":
         x.engine_release(h, m.tag);
@@ -158,6 +184,7 @@ class ChimeraProcessor extends AudioWorkletProcessor {
         x.engine_beat_hit(h);
         break;
       case "creature":
+        this.restoreSource();
         this.creature = m.id === "human" ? (x.engine_set_human(h), null) : this.engineJson<CreatureInfo>("engine_set_creature", { id: m.id, params: m.params ?? {} });
         this.postReady();
         break;
@@ -193,6 +220,7 @@ class ChimeraProcessor extends AudioWorkletProcessor {
     try {
       const p = this.x.engine_render(this.h, ch0.length);
       ch0.set(new Float32Array(this.mem, p, ch0.length));
+      if(this.speechSource&&(this.speechFrames-=ch0.length)<=0)this.restoreSource();
     } catch (err) {
       ch0.fill(0);
       this.fail(err);

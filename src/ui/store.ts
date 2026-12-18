@@ -162,8 +162,8 @@ export const useStore = create<State>((set, get) => ({
   startError: null,
   lightAudio: false,
   overloaded: false,
-  body: PRESETS.male,
-  source: { ...DEFAULT_SOURCE },
+  body: inPlugin?PRESETS.male:PRESETS.female,
+  source: { ...DEFAULT_SOURCE, f0:inPlugin?DEFAULT_SOURCE.f0:defaultF0(PRESETS.female) },
   artic: (() => {
     const tip = restTip(NEUTRAL.jaw, NEUTRAL.tbX, NEUTRAL.tbY);
     return { ...NEUTRAL, ttX: tip.x, ttY: tip.y };
@@ -174,7 +174,7 @@ export const useStore = create<State>((set, get) => ({
   heldNotes: [],
   view: { pressure: true, particles: true, grid: false, calipers: true, threeD: false },
   // the app opens on Sing: hearing a song is the quickest way in (the plugin opens there too)
-  mode: "sing",
+  mode: inPlugin?"sing":"speak",
   setMode: (m) => {
     const prev = get().mode;
     if (prev === m) return;

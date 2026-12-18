@@ -3,10 +3,12 @@
  * tone-dependent vowel durations and shorter phrase boundaries. V2 remains the control.
  * These constants are hypotheses, not a fit to a recorded speech corpus.
  */
+import {naturalPhrases} from "./natural.ts";
 import type {Phrase} from "../wasm/types.ts";
-export type MandarinProfile = "v2"|"v3"|"v4";
+export type MandarinProfile = "v2"|"v3"|"v4"|"v5"|"v6";
 export function mandarinProsody(phrases:Phrase[],profile:MandarinProfile):Phrase[]{
  if(profile==="v2")return phrases;
+ if(profile==="v6")return naturalPhrases(phrases);
  return phrases.map(p=>{
   if(!p.segments.some(s=>s.pitch?.length))return p;
   const indices=p.segments.map((s,i)=>s.pitch?.length?i:-1).filter(i=>i>=0);
@@ -34,5 +36,5 @@ export function mandarinProsody(phrases:Phrase[],profile:MandarinProfile):Phrase
 }
 
 /** Keep a listener's chosen profile for normal speech; laboratory previews override it. */
-export function getMandarinProfile():MandarinProfile{try{const v=localStorage.getItem("huavoice.mandarinProfile");return v==="v2"||v==="v3"?v:"v4";}catch{return "v4";}}
+export function getMandarinProfile():MandarinProfile{try{const v=localStorage.getItem("huavoice.mandarinProfile");return v==="v2"||v==="v3"||v==="v4"||v==="v5"||v==="v6"?v:"v6";}catch{return "v6";}}
 export function setMandarinProfile(v:MandarinProfile){try{localStorage.setItem("huavoice.mandarinProfile",v);}catch{}}

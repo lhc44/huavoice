@@ -14,7 +14,7 @@ const groups=[
 export function PronunciationLab(){
  const t=useT(),en=useLocale(s=>s.locale)==="en";
  const [open,setOpen]=useState(false),[text,setText]=useState("你好，欢迎来到华声实验室。"),[voice,setVoice]=useState<"male"|"female"|"child">("female"),[status,setStatus]=useState("");
- async function play(v:string,profile:MandarinProfile="v4"){
+ async function play(v:string,profile:MandarinProfile="v6"){
   setStatus(en?"Preparing…":"准备中…");
   try{const s=useStore.getState();s.setMode("speak");useSing.getState().setLang("zh");s.setBody(PRESETS[voice]);useSpeech.getState().edit({text:v,ipa:false,rate:1});const opts={body:PRESETS[voice],rate:1,f0:defaultF0(PRESETS[voice])};const ready=async()=>{await s.start();if(!useStore.getState().started)throw Error("Audio failed");};await speakText(v,{...opts,ipa:false,lang:"zh",profile},ready);setStatus(profile.toUpperCase());}catch(e){setStatus(String(e));}
  }
@@ -23,7 +23,7 @@ export function PronunciationLab(){
  <div className="hv-actions">{(["male","female","child"] as const).map(v=><button key={v} aria-pressed={v===voice} onClick={()=>setVoice(v)}>{t(v==="male"?"Male":v==="female"?"Female":"Child")}</button>)}</div>
  {groups.map(g=><div key={g.zh}><h3>{en?g.en:g.zh}</h3><div className="hv-actions">{g.items.map(v=><button key={v} onClick={()=>{const s=v.split(" ")[0];setText(s);void play(s);}}>{v}</button>)}</div></div>)}
  <textarea value={text} onChange={e=>setText(e.target.value)} rows={3}/>
- <div className="hv-actions"><button onClick={()=>void play(text)}>{en?"Play V4":"V4 声道标定"}</button><button onClick={()=>void play(text,"v3")}>{en?"V3 prosody":"V3 韵律"}</button><button onClick={()=>void play(text,"v2")}>{en?"V2 baseline":"V2 原版对照"}</button><button onClick={()=>{stopSpeaking();setStatus(t("Stop"));}}>{t("Stop")}</button></div>
- <p>{en?"V2 = baseline; V3 = experimental prosody; V4 = V3 plus Mandarin vowel postures. Same voice and text.":"V2 为对照组，V3 为韵律实验，V4 叠加普通话元音声道标定。文字及声线相同。"}</p><p role="status">{status}</p>
+ <div className="hv-actions"><button onClick={()=>void play(text)}>{en?"Play V6":"V6 中文音节引擎"}</button><button onClick={()=>void play(text,"v5")}>{en?"V5 source":"V5 独立声源"}</button><button onClick={()=>void play(text,"v4")}>{en?"V4 baseline":"V4 对照"}</button><button onClick={()=>void play(text,"v3")}>{en?"V3 prosody":"V3 韵律"}</button><button onClick={()=>void play(text,"v2")}>{en?"V2 baseline":"V2 原版对照"}</button><button onClick={()=>{stopSpeaking();setStatus(t("Stop"));}}>{t("Stop")}</button></div>
+ <p>{en?"V5 changes the phonation source; V6 adds syllable timing and phrase prosody. V4 is the control.":"V5 独立声源，V6 加入音节时序及词组韵律；V4 为对照。候选版仍需试听验证。"}</p><p role="status">{status}</p>
  </section></div>}</>;
 }

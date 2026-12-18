@@ -242,6 +242,8 @@ export function SpeakRight() {
         {/* the plugin reads Latin script as English (other scripts by their own front ends) */}
         {!inPlugin && <LangPick value={lang} onChange={pickLang} off={ipa} dialect={dialect} onDialectChange={pickDialect} />}
         {!inPlugin && lang==="zh" && !ipa && <Menu label="Mandarin profile" value={profile} options={[
+          {value:"v6",label:"V6 · "+t("Natural Mandarin")},
+          {value:"v5",label:"V5 · "+t("New voice source")},
           {value:"v4",label:"V4 · "+t("Calibrated vowels")},
           {value:"v3",label:"V3 · "+t("Prosody")},
           {value:"v2",label:"V2 · "+t("Baseline")}
