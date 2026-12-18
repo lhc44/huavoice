@@ -3,6 +3,7 @@
  * and plays, and this follows what it says (docs/plugin.md, "Speak").
  */
 import { create } from "zustand";
+import {isMandarinSpeech,mandarinSpeech,applyMandarinTones} from "../huavoice/mandarinSpeech.ts";
 import { inPlugin } from "../audio/pluginBridge.ts";
 import type { BodyMix } from "../wasm/types.ts";
 import { EnglishG2P, MandarinLexicon, finnishPhrases, turkishPhrases, type DialectPreset, type Lang, type Phrase } from "../wasm/engine.ts";
@@ -88,8 +89,9 @@ export function transcribe(phrases: { segments: Segment[]; intonation?: string }
   return phrases.map((p) => p.segments.map((s) => (s.stress === 1 ? "ˈ" : s.stress === 2 ? "ˌ" : "") + s.ipa + (s.wordEnd ? " " : "")).join("").trim() + (p.intonation === "question" ? "?" : "")).join(" | ");
 }
 
-export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang }): SpokenPlan {
+export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang; tones?: number[] }): SpokenPlan {
   const plan = planPhrases(phrases, { ...o, t0: 0 });
+  if (o.tones) applyMandarinTones(plan, wordSpans(phrases, plan), o.tones, o.f0);
   const id = engine.schedule({ gestures: plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: plan.segments, end: plan.end });
   current = { plan, offset: null, id, transcription: transcribe(phrases), words: wordSpans(phrases, plan) };
   for (const l of listeners) l(current);
@@ -106,6 +108,13 @@ export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; di
   await ready?.();
   if (token !== speakToken || !text.trim()) return null;
   let phrases: Phrase[];
+  if (!o.ipa && isMandarinSpeech(text)) {
+    await zh.load();
+    if (token !== speakToken) return null;
+    const zhPlan=mandarinSpeech(text);
+    if (!zhPlan.phrases.length) return null;
+    return speakPhrases(zhPlan.phrases,{...o,englishSpeech:false,tones:zhPlan.tones});
+  }
   if (o.ipa) phrases = ipaToPhrases(text);
   else if (o.lang === "tr") phrases = turkishPhrases(text);
   else if (o.lang === "fi") phrases = finnishPhrases(text);

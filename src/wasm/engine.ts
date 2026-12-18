@@ -329,3 +329,6 @@ export function airwayTransfer(m: AirwayModel, artic: HumanArtic): { freqs: numb
 export function creaturePreview(id: string, params?: Record<string, number>): CreatureTelemetry {
   return call("creaturePreview", { id, params: params ?? {} });
 }
+
+export const zhRead = (text: string): string[] => call("zhRead", {text});
+export const zhSyllable = (pinyin: string, text: string): Syllable => call("zhSyllable", {pinyin, text});

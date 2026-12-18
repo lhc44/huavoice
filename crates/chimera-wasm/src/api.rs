@@ -175,6 +175,16 @@ fn dispatch(st: &mut State, req: &Value) -> Res {
             st.mandarin.load(&arg::<String>(req, "text")?);
             Ok(json!(true))
         }
+        // HuaVoice: retain lexical tones for the Mandarin speech planner.
+        "zhRead" => to_json(&st.mandarin.read(&arg::<String>(req, "text")?)),
+        "zhSyllable" => {
+            let pinyin = arg::<String>(req, "pinyin")?;
+            let text = arg::<String>(req, "text")?;
+            if pinyin.is_empty() { return Err(format!("no Mandarin reading for {text}")); }
+            let syl = chimera::phonetics::mandarin::pinyin_syllable(&pinyin, &text)
+                .ok_or_else(|| format!("invalid Mandarin syllable {pinyin}"))?;
+            to_json(&syl)
+        }
         // every built-in front end: pinyin, English, Turkish, Spanish or Finnish (`lang`, the
         // language of Latin-script words; unset: English), Korean, Russian, and Mandarin once its
         // lexicon is loaded

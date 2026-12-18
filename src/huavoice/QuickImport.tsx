@@ -7,7 +7,7 @@ export function QuickImport(){
  function change(v:string){setRaw(v);setProject(null);setStatus("");}
  function parse(){const p=validateHVF(JSON.parse(raw));setProject(p);return p;}
  const check=()=>{try{parse();setStatus("格式校验成功");}catch(e){setStatus(String(e));}};
- const load=async()=>{setBusy(true);try{const p=parse();if(p.mode==="sing"){await playImportedSong(p);setStatus("已提交物理引擎播放");}else{importSpeech(p);setStatus("已导入朗读文本；普通话朗读为实验功能，尚未完成声调校准。");setOpen(false);}}catch(e){setStatus(String(e));}finally{setBusy(false);}};
+ const load=async()=>{setBusy(true);try{const p=parse();if(p.mode==="sing"){await playImportedSong(p);setStatus("已提交物理引擎播放");}else{await importSpeech(p);setStatus("已提交实验性中文朗读，声调听感待校准。");setOpen(false);}}catch(e){setStatus(String(e));}finally{setBusy(false);}};
  return <><button type="button" className="hv-trigger" onClick={()=>setOpen(true)}>AI 快速导入</button>{open&&<div className="hv-backdrop" onClick={()=>setOpen(false)}><section className="hv-modal" role="dialog" aria-modal="true" aria-label="AI 快速导入" onClick={e=>e.stopPropagation()}>
  <header><h2>AI 快速导入</h2><button onClick={()=>setOpen(false)}>关闭</button></header>
  <p>复制提示词给 AI，附带你有权使用的素材，将返回的 JSON 粘贴在这里。</p>
