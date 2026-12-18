@@ -1,3 +1,4 @@
+import {getSongProfile,setSongProfile,type SongProfile} from "../../huavoice/songProfiles.ts";
 import {useT} from "../../huavoice/i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { inPlugin } from "../../audio/pluginBridge.ts";
@@ -154,6 +155,7 @@ function SongControls() {
  */
 function SingActions() {
   const t=useT();
+  const [profile,setProfile]=useState<SongProfile>(getSongProfile);
   const start = useStore((s) => s.start);
   const playing = useSing((s) => s.playing);
   const tune = useSing((s) => s.tune);
@@ -179,7 +181,7 @@ function SingActions() {
   };
   // the clip's life is the tune's run: it starts as the tune is sent (never for a start that was
   // cancelled), is saved when it's sung to the end, and goes when it's stopped from anywhere
-  const sing = (id: string, record = false) => {
+  const sing = (id: string, record = false,selected:SongProfile=profile) => {
     const n = ++request.current;
     const k = record ? ++take.current : take.current;
     drop();
@@ -211,7 +213,7 @@ function SingActions() {
         };
     // a clip waits for the last sound (the song this one replaces) to die away, or it opens on its tail
     const go = record ? async () => (await ready(), await engine.quiet()) : ready;
-    playTune(id, useStore.getState().body, go, hooks)
+    playTune(id, useStore.getState().body, go, hooks,selected)
       .catch(() => {})
       .finally(() => request.current === n && setPending(false));
   };
@@ -247,6 +249,13 @@ function SingActions() {
           if ((playing || pending) && !recording) sing(id);
         }}
       />
+      <Menu label="Song engine" value={profile} options={[
+        {value:"original",label:t("Original singing")},
+        {value:"v4",label:"V4 · "+t("Calibrated vowels")},
+        {value:"v5",label:"V5 · "+t("New voice source")},
+        {value:"v6",label:"V6 · "+t("Mandarin diction")},
+        {value:"v7",label:"V7 · "+t("Refined retroflex")}
+      ]} onChange={(v:SongProfile)=>{setProfile(v);setSongProfile(v);if((playing||pending)&&!recording)sing(tune,false,v);}}/>
       {canRecord() && (
         <Chip toggle={false} onClick={() => (recording ? stop() : sing(tune, true))} title="Sing it again and record the face into a video">
           {t(recording ? "Cancel" : "Record video")}

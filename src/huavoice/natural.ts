@@ -2,6 +2,7 @@
  * CHIMERA's physical primitives. No learned weights, audio samples or external API.
  * Constants are engineering hypotheses; retain the V4 baseline for listening tests.
  */
+import {retroflexOnset} from "./retroflex.ts";
 import type {BodyMix, Phrase, Segment, VoiceSource} from "../wasm/types.ts";
 export type SpeechSource = Pick<VoiceSource,"pressure"|"breathiness"|"tension"|"roughness"|"fry"|"brightness"|"drift"|"vibratoDepth"|"voiced">;
 export const BASE_SPEECH_SOURCE:SpeechSource={pressure:7.2,breathiness:.15,tension:.5,roughness:.1,fry:0,brightness:.25,drift:5,vibratoDepth:0,voiced:true};
@@ -18,6 +19,7 @@ export function speechSource(body:BodyMix):SpeechSource{
  return v;
 }
 const WORDS=new Set(("你好 你们 我们 他们 她们 今天 明天 昨天 现在 刚才 时候 但是 因为 所以 如果 虽然 然后 已经 可以 需要 觉得 知道 喜欢 希望 真的 一起 一直 一下 一点 一个 这个 那个 什么 怎么 为什么 多少 不是 不要 没有 不能 不想 非常 特别 比较 可能 应该 还是 或者 而且 欢迎 来到 华声 实验室 普通话 中国 中文 朋友 小朋友 孩子 妈妈 爸爸 奶奶 爷爷 公园 天气 生活 美好 工作 上班 回家 学习 唱歌 说话 听见 看见 看到 银行 行长 行走 重庆 重要 快乐 高兴 早上 晚上 下午 中午 吃饭 睡觉 谢谢 不客气 对不起 没关系 再见 认识 了解 介绍 认真 努力 开始 结束 完成 继续 试试 走走 看看 听听 想想 事情 东西 地方 这里 那里 里面 外面 附近 清楚 自然 声音 发音 人声 合成 女声 男声 童声 世界 国家 人民 语言 文字 实际 目标 效果 系统 现在 终于 结果").split(" "));
+const RETROFLEX_WORDS=new Set("城市 诚实 知识 事实 真实 支持 充实 这是 只是 什么时候 陈述 晨光 长城".split(" "));
 const WEAK=new Set("的 地 得 了 吗 呢 吧 啊 呀 嘛 哦 么".split(" "));
 const han=(s:string)=>/^\p{Script=Han}+$/u.test(s);
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
@@ -26,7 +28,7 @@ function tone(s:Segment):number{
  const p=s.pitch!;const a=p[0][1],b=p.at(-1)![1],min=Math.min(...p.map(x=>x[1]));
  return s.stress===0?5:a-b>4?4:min<0?3:b-a>3?2:1;
 }
-function units(p:Phrase):Unit[]{
+function units(p:Phrase,retroflex=false):Unit[]{
  const out:Unit[]=[];let start=0,word=0;
  for(let i=0;i<p.segments.length;i++){
   if(!p.segments[i].wordEnd&&i!==p.segments.length-1)continue;
@@ -41,7 +43,7 @@ function units(p:Phrase):Unit[]{
   let n=1;
   for(let k=Math.min(4,out.length-i);k>=2;k--){
    const a=out.slice(i,i+k);
-   if(a.every(u=>u.tone>0&&han(u.text))&&WORDS.has(a.map(u=>u.text).join(""))){n=k;break;}
+   if(a.every(u=>u.tone>0&&han(u.text))&&(WORDS.has(a.map(u=>u.text).join(""))||(retroflex&&RETROFLEX_WORDS.has(a.map(u=>u.text).join(""))))){n=k;break;}
   }
   for(let j=i;j<i+n-1;j++)out[j].groupEnd=false;
   i+=n;
@@ -73,16 +75,16 @@ function pitchTarget(t:number,prev:number,final:boolean):[number,number][]{
 /** Explicit syllable budgets with onset/rhyme/coda allocation, word-group timing, and
  * a continuous target approach. The original frontend supplies correct contextual
  * readings and sandhi; this controller never changes the text-to-phoneme identity. */
-export function naturalPhrases(phrases:Phrase[]):Phrase[]{
+export function naturalPhrases(phrases:Phrase[],retroflex=false):Phrase[]{
  return phrases.map(p=>{
-  const us=units(p);if(!us.some(u=>u.tone))return p;
+  const us=units(p,retroflex);if(!us.some(u=>u.tone))return p;
   let last:number|undefined,prevTone=0;
   const count=us.length;
   const segments=us.flatMap((u,i)=>{
    if(!u.tone){last=undefined;prevTone=0;return u.segments;}
    const final=i===count-1,mono=count===1,s=u.segments[u.nucleus];
-   const onset=u.segments.slice(0,u.nucleus),coda=u.segments.slice(u.nucleus+1);
-   const ds=onset.map(onsetDuration);
+   const onset=u.segments.slice(0,u.nucleus).map(x=>retroflex?retroflexOnset(x):x),coda=u.segments.slice(u.nucleus+1);
+   const ds=onset.map(x=>retroflex&&["tʂ","ʂ"].includes(x.ipa)?x.dur!:onsetDuration(x));
    const cd=coda.map(x=>NASAL.has(x.ipa)?(final?.061:.047):clamp(x.dur??.05,.035,.065));
    const on=ds.reduce((a,b)=>a+b,0),co=cd.reduce((a,b)=>a+b,0);
    const complex=s.ipa.length>1&&!["u̠","ʊ̠"].includes(s.ipa);

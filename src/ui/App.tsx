@@ -57,7 +57,7 @@ function TopBar() {
   return (
     <header className="topbar">
       <div className="brand">
-        <span className="wordmark">华声 HuaVoice V6</span>
+        <span className="wordmark">华声 HuaVoice V7</span>
         <span className="tagline">{t("Chinese physical voice laboratory")}</span>
       </div>
       <Segmented<Mode>
@@ -89,7 +89,7 @@ function TopBar() {
         {stopped ? (
           <span className="load error">{stopped}</span>
         ) : started ? (
-          <span className="load" title={"Share of the audio thread's time budget used by the simulation" + (light ? ". This device couldn't keep up at 48 kHz, so the voice runs at 32 kHz: lighter, a little duller. Reload to try 48 kHz again." : "")}>
+          <span className="load" title={(locale==="zh"?"本机音频线程实时计算耗时占播放时间的比例。100% 表示接近实时极限，并非服务器 CPU 或音质。":"Share of the audio thread's real-time budget, not server CPU or audio quality.")+(light?(locale==="zh"?" 已自动降至 32 kHz，刷新可重试 48 kHz。":" Running at 32 kHz; reload to retry 48 kHz."):"")}>
             {t("Engine load")} {Math.round(load * 100)} %{light && " · 32 kHz"}
           </span>
         ) : null}

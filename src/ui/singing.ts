@@ -1,3 +1,5 @@
+import {getSongProfile,prepareSong,type SongProfile} from "../huavoice/songProfiles.ts";
+import type {VoiceSource} from "../wasm/types.ts";
 /**
  * Sing mode on the main thread. The lyrics become syllables with a cursor; each key sings the
  * next syllable at its pitch. A key pressed while the previous one is still down sings legato
@@ -13,7 +15,7 @@ import { engine } from "../audio/AudioEngine.ts";
 import { inPlugin, setParam } from "../audio/pluginBridge.ts";
 import { g2p, zh } from "./speech.ts";
 import { hasHan, lyricsToSyllables, type DialectPreset, type Lang, type Syllable } from "../wasm/engine.ts";
-import { planSong, planNoteOn, planNoteOff, planMelisma } from "../wasm/engine.ts";
+import { planNoteOn, planNoteOff, planMelisma } from "../wasm/engine.ts";
 import { EXHALE_LABEL } from "../wasm/engine.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { nearestBody, type BodyMix } from "./body.ts";
@@ -154,8 +156,9 @@ export const useSing = create<SingState>((set, get) => ({
       // a demo song brings its words, in English or a script of its own; the player's own words
       // and language come back with a mood
       if (!asWritten) ownWords = { lyrics, lang };
-      if (lyrics !== words || lang !== "en") {
-        set({ lang: "en" });
+      const songLang=hasHan(words)?"zh":"en";
+      if (lyrics !== words || lang !== songLang) {
+        set({ lang: songLang });
         get().setLyrics(words);
       }
     } else if (asWritten && ownWords !== null) {
@@ -414,9 +417,9 @@ engine.onPlanned((m) => {
 });
 
 /** Play an imported score through the same timeline and Stop lifecycle as preset tunes. */
-export function scheduleImportedPlan(plan:Plan,events:{midi:number;t0:number;t1:number;syl:Syllable}[]){
+export function scheduleImportedPlan(plan:Plan,events:{midi:number;t0:number;t1:number;syl:Syllable}[],source?:Partial<VoiceSource>){
   stopSinging();
-  const id=engine.schedule(plan), parent:number[]=[];
+  const id=engine.schedule(plan,true,source), parent:number[]=[];
   events.forEach((n,i)=>parent.push(n.syl.melisma&&i>0?parent[i-1]:i));
   const syllables=events.map(n=>n.syl);
   demoRun={id,times:events.map(n=>[n.t0,n.t1]),midi:events.map(n=>n.midi),text:syllables.map(n=>n.text),shown:parent.map(i=>written(syllables[i])),parent,from:events.map((_,i)=>i),end:plan.end,offset:null,hooks:{}};
@@ -427,7 +430,7 @@ export function scheduleImportedPlan(plan:Plan,events:{midi:number;t0:number;t1:
  * meanwhile), at the chosen tempo and key; empty lyrics sing it on "la". Resolves whether it is
  * singing. `hooks` follow the run: onStart only once nothing can cancel it before it's sent.
  */
-export async function playTune(id: string, body: BodyMix, ready?: () => Promise<void>, hooks: TuneHooks = {}): Promise<boolean> {
+export async function playTune(id: string, body: BodyMix, ready?: () => Promise<void>, hooks: TuneHooks = {}, profile:SongProfile=getSongProfile()): Promise<boolean> {
   const tune = TUNES.find((t) => t.id === id);
   if (!tune) return false;
   stopSinging();
@@ -458,7 +461,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   if (!notes.length) return false;
   const bpm = tune.bpm * st.tempo;
   const t0 = 0.35;
-  const plan = planSong(notes, { body, bpm, t0, vibrato: st.vibrato });
+  const {plan,source}=prepareSong(notes,{body,bpm,t0,vibrato:st.vibrato},profile);
   hooks.onStart?.();
   const beat = 60 / bpm;
   let t = t0;
@@ -467,7 +470,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
     t += n.beats * beat;
     return [a, t];
   });
-  const planId = engine.schedule({ gestures: plan.gestures, segments: plan.segments, end: plan.end });
+  const planId = engine.schedule({ gestures: plan.gestures, segments: plan.segments, end: plan.end },true,source);
   const parent: number[] = [];
   notes.forEach((n, i) => parent.push(n.syl.melisma && i > 0 ? parent[i - 1] : i));
   const shown = parent.map((p) => written(notes[p].syl));
