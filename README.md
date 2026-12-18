@@ -1,0 +1,36 @@
+# 华声 HuaVoice
+基于 [CHIMERA](https://github.com/jamesondh/chimera-vocal-synth) 的中文物理人声合成器。无需音频样本、神经语音模型或 GPU，复用 Rust/WASM 声道引擎。
+
+## 开发状态
+初始开发版本，尚未完成浏览器构建和试听验证。
+- 人类模式入口、中文主导航、AI 快速导入（HVF JSON 校验、文件打开、提示词、演唱调度）。
+- 原始普通话歌词、拼音和词典保留；普通话朗读声调及韵律仍待实现，当前只能导入朗读文本，不能保证汉字朗读。
+- 动物入口已隐藏，底层动物代码和插件保留以免破坏 ABI。
+- MCP 首版为本地 stdio：获取能力、格式、校验和保存文件；不连接浏览器、不自动播放。
+- 全界面汉化、精确曲谱编辑、音频分析和 MCP 实时控制为后续工作。
+
+## 构建
+安装 Rust（wasm32-unknown-unknown）与 Bun：
+```sh
+rustup target add wasm32-unknown-unknown
+bun install --frozen-lockfile
+bun run dev
+```
+浏览器 AudioWorklet 需要 localhost 或 HTTPS。原始源码说明见 [上游 README](docs/upstream-readme.md)。
+
+## MCP
+Node.js 18+，无需 npm 依赖：
+```sh
+node mcp/server.mjs
+```
+客户端配置 command 为 node、args 为绝对路径 /path/to/huavoice/mcp/server.mjs；可通过 HUAVOICE_PROJECT_DIR 指定文件输出目录，默认 out/hvf。工具返回的 HVF 文件可在网页快速导入。
+```sh
+node --test tests/hvf.test.mjs
+```
+
+## HVF
+统一导入协议说明见 [docs/hvf.md](docs/hvf.md)。AI 应根据提供的素材输出合法 JSON，不得猜测不确定的旋律。
+
+## 来源和协议
+上游快照：ee2eb0281ac72d1f1dda711ede810908f28b05dc。
+保留原 MIT LICENSE 及第三方词典、字体、模型许可证。本项目独立开发，不代表上游作者。原 CI 模板放在 docs/upstream-ci，未启用上游发布流程。
