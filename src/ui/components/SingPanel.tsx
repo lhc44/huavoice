@@ -1,11 +1,9 @@
-import {getSongProfile,setSongProfile,type SongProfile} from "../../huavoice/songProfiles.ts";
 import {useT} from "../../huavoice/i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 import { useStore } from "../store.ts";
 import { useSing, playTune, stopSinging, soundingSyllable, sungNow, TUNES, ensureDictionary } from "../singing.ts";
 import { engine } from "../../audio/AudioEngine.ts";
-import { canRecord, Clip } from "../../song/record.ts";
 import { mouthWords } from "../mouthWords.ts";
 import { V } from "../colors.ts";
 import { Keys, MidiButton } from "./Keys.tsx";
@@ -84,7 +82,7 @@ function Lyrics() {
             )}
           </span>
         ))}
-        {!syllables.length && <span className="dim">No words: the keys sing “ah”.</span>}
+        {!syllables.length && <span className="dim">{t("No words: the keys sing “ah”.")}</span>}
         <Chip toggle={false} className="from-start" onClick={() => setCursor(0)} disabled={cursor === 0 && !demo}>
           From the start
         </Chip>
@@ -154,130 +152,26 @@ function SongControls() {
  * replaces it. Record video sings it again into a clip of the face screen (Share and Save once it's done).
  */
 function SingActions() {
-  const t=useT();
-  const [profile,setProfile]=useState<SongProfile>(getSongProfile);
-  const start = useStore((s) => s.start);
-  const playing = useSing((s) => s.playing);
-  const tune = useSing((s) => s.tune);
-  const setTune = useSing((s) => s.setTune);
-  const [pending, setPending] = useState(false);
-  const [recording, setRecording] = useState(false);
-  const [clip, setClip] = useState<{ file: File; url: string } | null>(null);
-  /** bumped by every start and stop: a start still waiting no longer counts */
-  const request = useRef(0);
-  /** bumped by every Record video: a clip still being finished for an earlier one isn't offered */
-  const take = useRef(0);
-  /** the clip recording now, if any (one at a time) */
-  const recorder = useRef<Clip | null>(null);
-  // the audio must be running: if it failed to start, nothing is planned and the error shows
-  const ready = async () => {
-    await start();
-    if (!useStore.getState().started) throw new Error("no audio");
+  const start=useStore(s=>s.start),playing=useSing(s=>s.playing),tune=useSing(s=>s.tune),setTune=useSing(s=>s.setTune);
+  const [pending,setPending]=useState(false);
+  const request=useRef(0);
+  const sing=(id:string)=>{
+    const n=++request.current;setPending(true);
+    void playTune(id,useStore.getState().body,async()=>{await start();if(!useStore.getState().started)throw Error("no audio");})
+      .catch(console.error).finally(()=>{if(request.current===n)setPending(false);});
   };
-  const drop = () => {
-    recorder.current?.cancel();
-    recorder.current = null;
-    setRecording(false);
-  };
-  // the clip's life is the tune's run: it starts as the tune is sent (never for a start that was
-  // cancelled), is saved when it's sung to the end, and goes when it's stopped from anywhere
-  const sing = (id: string, record = false,selected:SongProfile=profile) => {
-    const n = ++request.current;
-    const k = record ? ++take.current : take.current;
-    drop();
-    setPending(true);
-    let mine: Clip | null = null;
-    const hooks = !record
-      ? {}
-      : {
-          onStart: () => {
-            const face = () => document.querySelector<HTMLCanvasElement>(".screen.left canvas");
-            const audio = engine.recordStream();
-            if (n !== request.current || !face() || !audio) throw new Error("not recording");
-            mine = recorder.current = new Clip(face, audio);
-            setRecording(true);
-            setClip(null);
-          },
-          onEnd: () => {
-            const c = mine;
-            if (!c || recorder.current !== c) return;
-            recorder.current = null;
-            setRecording(false);
-            c.stop(`chimera-${id}`)
-              .then((file) => take.current === k && setClip({ file, url: URL.createObjectURL(file) }))
-              .catch((e) => console.warn("Record video:", e));
-          },
-          onStop: () => {
-            if (mine && recorder.current === mine) drop();
-          },
-        };
-    // a clip waits for the last sound (the song this one replaces) to die away, or it opens on its tail
-    const go = record ? async () => (await ready(), await engine.quiet()) : ready;
-    playTune(id, useStore.getState().body, go, hooks,selected)
-      .catch(() => {})
-      .finally(() => request.current === n && setPending(false));
-  };
-  const stop = () => {
-    request.current++; // the song getting ready, if any, no longer counts
-    setPending(false);
-    stopSinging(); // its run's onStop drops the clip
-    drop();
-  };
-  useEffect(() => () => void (clip && URL.revokeObjectURL(clip.url)), [clip]);
-  // leaving Sing: nothing still starting may begin a clip, and one recording goes
-  useEffect(
-    () => () => {
-      request.current++;
-      take.current++;
-      recorder.current?.cancel();
-      recorder.current = null;
-    },
-    [],
-  );
-  const press = () => (playing || pending ? stop() : sing(tune));
-  const share = clip && typeof navigator.canShare === "function" && navigator.canShare({ files: [clip.file] });
-  return (
-    <ActionBar label="Song" onSpace={press}>
-      <PrimaryButton label="Sing" playing={(!!playing || pending) && !recording} busy={recording ? "Recording…" : null} onClick={press} />
-      <Menu
-        label="Tune"
-        icon="note"
-        value={tune}
-        options={TUNES.map((t) => ({ value: t.id, label: t.name }))}
-        onChange={(id) => {
-          setTune(id);
-          if ((playing || pending) && !recording) sing(id);
-        }}
-      />
-      <Menu label="Song engine" value={profile} options={[
-        {value:"original",label:t("Original singing")},
-        {value:"v4",label:"V4 · "+t("Calibrated vowels")},
-        {value:"v5",label:"V5 · "+t("New voice source")},
-        {value:"v6",label:"V6 · "+t("Mandarin diction")},
-        {value:"v8",label:"1.0 · "+t("Precision Mandarin")},
-        {value:"v7",label:"V7 · "+t("Refined retroflex")}
-      ]} onChange={(v:SongProfile)=>{setProfile(v);setSongProfile(v);if((playing||pending)&&!recording)sing(tune,false,v);}}/>
-      {canRecord() && (
-        <Chip toggle={false} onClick={() => (recording ? stop() : sing(tune, true))} title="Sing it again and record the face into a video">
-          {t(recording ? "Cancel" : "Record video")}
-        </Chip>
-      )}
-      {clip && share && (
-        <Chip toggle={false} tone="amber" onClick={() => void navigator.share({ files: [clip.file] }).catch(() => {})}>
-          Share
-        </Chip>
-      )}
-      {clip && (
-        <a className="chip" href={clip.url} download={clip.file.name}>
-          {t("Save")}
-        </a>
-      )}
-    </ActionBar>
-  );
+  const stop=()=>{request.current++;setPending(false);stopSinging();};
+  const press=()=>playing||pending?stop():sing(tune);
+  useEffect(()=>()=>{request.current++;},[]);
+  return <ActionBar label="Song" onSpace={press}>
+    <PrimaryButton label="Sing" playing={!!playing||pending} busy={pending?"Preparing…":null} onClick={press}/>
+    <Menu label="Tune" icon="note" value={tune} options={TUNES.map(t=>({value:t.id,label:t.name}))} onChange={id=>{setTune(id);if(playing||pending)sing(id);}}/>
+  </ActionBar>;
 }
 
 /** Sing mode's right column: the song button, the pitch roll, the lyrics, the spectrum with the ring, the song voice, the keys. */
 export function SingRight() {
+  const t=useT();
   // the pronouncing dictionary for the lyrics: here rather than on the mode switch, since the app
   // opens on Sing without one
   useEffect(ensureDictionary, []);
@@ -299,7 +193,7 @@ export function SingRight() {
       <Screen className="s-voice" title="Voice">
         <SongControls />
       </Screen>
-      <Screen className="s-keys" title="Keys" sub={next ? `Next: ${next}` : ""} tools={<MidiButton />}>
+      <Screen className="s-keys" title="Keys" sub={next ? `${t("Next:")} ${next}` : ""} tools={<MidiButton />}>
         <Keys />
       </Screen>
     </div>

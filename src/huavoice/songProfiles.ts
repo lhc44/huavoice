@@ -8,7 +8,7 @@ import tableJson from "../../crates/chimera/src/phonetics/mandarinTargets.genera
 export type SongProfile="original"|"v4"|"v5"|"v6"|"v7"|"v8";
 const table=tableJson as Record<string,Record<string,{artic:Record<string,number>}>>;
 const keys=["jaw","tbX","tbY","ttCurl","root","lipAp","lipProt","lipWidth","larynx"] as const;
-export function getSongProfile():SongProfile{try{const p=localStorage.getItem("huavoice.songProfile");return p==="v4"||p==="v5"||p==="v6"||p==="v7"||p==="v8"||p==="original"?p:"v8";}catch{return "v8";}}
+export function getSongProfile():SongProfile{return "v8";}
 export function setSongProfile(p:SongProfile){try{localStorage.setItem("huavoice.songProfile",p);}catch{}}
 export function isChineseSong(notes:SungNote[]){return notes.some(n=>/\p{Script=Han}/u.test(n.syl.text))&&notes.every(n=>n.syl.melisma||n.syl.text==="~"||/^\p{Script=Han}+$/u.test(n.syl.text));}
 export function songSource(body:BodyMix,p:SongProfile):Partial<VoiceSource>|undefined{

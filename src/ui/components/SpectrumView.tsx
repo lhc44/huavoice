@@ -1,3 +1,4 @@
+import {canvasText} from "../../huavoice/i18n.ts";
 import { useRef } from "react";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
@@ -47,7 +48,7 @@ export function SpectrumView(props: { ring?: boolean }) {
       const p = new Path2D();
       p.rect(fx(2400), top - 6, fx(3600) - fx(2400), bot - top + 6);
       beam(ctx, p, V.white, 1, { dash: [3, 4], alpha: 0.6 });
-      label(ctx, "RING", fx(3600) + 4, top + 4, { size: LABEL_MIN, color: V.white, ls: 0.16 });
+      label(ctx, canvasText("RING"), fx(3600) + 4, top + 4, { size: LABEL_MIN, color: V.white, ls: 0.16 });
     }
 
     // the output, from the analyser: stems at the harmonics while voiced, else the whole curve

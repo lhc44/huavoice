@@ -1,4 +1,3 @@
-import {getMandarinProfile,setMandarinProfile,type MandarinProfile} from "../../huavoice/prosody.ts";
 import {useT} from "../../huavoice/i18n.ts";
 import { useEffect, useMemo, useState } from "react";
 import { skippedLines } from "../skipped.ts";
@@ -80,6 +79,7 @@ export const speechInfo: InfoFn = (m, _f, tele) => {
 };
 
 function ConsonantChart(props: { onPad: (c: string) => void }) {
+  const t=useT();
   const [now, setNow] = useState<string | null>(null);
   useEffect(() => {
     const id = setInterval(() => setNow(engine.latest ? soundingSegment() : null), 60);
@@ -92,8 +92,8 @@ function ConsonantChart(props: { onPad: (c: string) => void }) {
           <tr>
             <th />
             {PLACES.map((p, i) => (
-              <th key={p} scope="col" title={p} aria-label={p}>
-                {PLACE_SHORT[i]}
+              <th key={p} scope="col" title={t(p)} aria-label={t(p)}>
+                {t(p)===p?PLACE_SHORT[i]:t(p)}
               </th>
             ))}
           </tr>
@@ -101,14 +101,14 @@ function ConsonantChart(props: { onPad: (c: string) => void }) {
         <tbody>
           {CHART.map(([manner, cells]) => (
             <tr key={manner}>
-              <th scope="row" title={manner} aria-label={manner}>
-                {MANNER_SHORT[manner] ?? manner}
+              <th scope="row" title={t(manner)} aria-label={t(manner)}>
+                {t(manner)===manner?MANNER_SHORT[manner]??manner:t(manner)}
               </th>
               {cells.map((pair, i) => (
                 <td key={i}>
                   {pair.map((sym, j) =>
                     sym ? (
-                      <button key={j} className={`ipa${sym === now ? " now" : ""}`} onClick={() => props.onPad(sym)} title={`Say it between two vowels`}>
+                      <button key={j} className={`ipa${sym === now ? " now" : ""}`} onClick={() => props.onPad(sym)} title={t("Say it between two vowels")}>
                         {sym}
                       </button>
                     ) : (
@@ -143,6 +143,7 @@ function useSpeaking(): boolean {
 /** Speak mode's right column: the speak button, what to say, the gestural score, the consonant chart, the tube and folds. */
 /** In the plugin: the lines a note says, with the next one marked. */
 function Lines() {
+  const t=useT();
   const lines = useSpeech((s) => s.lines);
   const cursor = useSpeech((s) => s.cursor);
   const setCursor = useSpeech((s) => s.setCursor);
@@ -153,7 +154,7 @@ function Lines() {
           {l}
         </button>
       ))}
-      {!lines.length && <span className="dim">No words: the notes say nothing.</span>}
+      {!lines.length && <span className="dim">{t("No words: the notes say nothing.")}</span>}
       <Chip toggle={false} className="from-start" onClick={() => setCursor(0)} disabled={cursor === 0}>
         From the start
       </Chip>
@@ -163,7 +164,6 @@ function Lines() {
 
 export function SpeakRight() {
   const t=useT();
-  const [profile,setProfile]=useState<MandarinProfile>(getMandarinProfile);
   const body = useStore((s) => s.body);
   const f0 = useStore((s) => s.source.f0);
   const start = useStore((s) => s.start);
@@ -241,15 +241,6 @@ export function SpeakRight() {
         </div>
         {/* the plugin reads Latin script as English (other scripts by their own front ends) */}
         {!inPlugin && <LangPick value={lang} onChange={pickLang} off={ipa} dialect={dialect} onDialectChange={pickDialect} />}
-        {!inPlugin && lang==="zh" && !ipa && <Menu label="Mandarin profile" value={profile} options={[
-          {value:"v8",label:"1.0 · "+t("Precision Mandarin")},
-          {value:"v7",label:"V7 · "+t("Refined retroflex")},
-          {value:"v6",label:"V6 · "+t("Natural Mandarin")},
-          {value:"v5",label:"V5 · "+t("New voice source")},
-          {value:"v4",label:"V4 · "+t("Calibrated vowels")},
-          {value:"v3",label:"V3 · "+t("Prosody")},
-          {value:"v2",label:"V2 · "+t("Baseline")}
-        ]} onChange={(v:MandarinProfile)=>{stopSpeaking();setProfile(v);setMandarinProfile(v);}}/>}
         <Chip on={ipa} onClick={() => setIpa(!ipa)}>
           Text is IPA
         </Chip>

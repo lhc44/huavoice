@@ -1,3 +1,7 @@
+import {canvasText} from "../../huavoice/i18n.ts";
+import {useSkin,loaders,type SkinId} from "../../huavoice/skins/index.ts";
+import type {LiveSkin} from "../../huavoice/skins/surface.ts";
+import {APP_DRAWING} from "../render/anatomy3d.ts";
 /**
  * The face screen in 3D: the head, turned with the pointer (drag to turn, wheel or pinch to zoom,
  * right-drag to pan, double-click to go back). The articulators can't be dragged here; the 2D
@@ -79,6 +83,16 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
     gl.outputColorSpace = THREE.LinearSRGBColorSpace;
     gl.setClearColor(0x000000, 1);
     const r = new Anatomy3D();
+    let skin:LiveSkin|null=null,skinId:SkinId="classic",generation=0,disposed=false;
+    const switchSkin=(id:SkinId)=>{
+      if(id===skinId)return;
+      skinId=id;const seq=++generation;
+      if(id==="classic"){skin?.dispose();skin=null;r.drawing={...APP_DRAWING};return;}
+      void loaders[id]().then(mod=>{
+        if(disposed||seq!==generation)return;
+        const next=mod.createSkin(r);skin?.dispose();skin=next;r.drawing={...APP_DRAWING,...next.drawing};
+      }).catch(e=>{console.error(e);if(seq===generation&&!disposed)useSkin.getState().set("classic");});
+    };
     r.centred = !readoutsRef.current;
     r.facing = feedRef.current?.facing ?? 1;
     const glow = new Glow();
@@ -195,6 +209,7 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
       }
       // recording a clip: the head without the measurements
       const clean = !feed && recording.on;
+      if(!feed)switchSkin(useSkin.getState().id);
       const view = feed ? feed.view : clean ? { ...st.view, calipers: false, grid: false } : (viewRef.current ?? st.view);
       r.face.content = pet.content;
       r.face.update(tele, elapsed);
@@ -226,6 +241,7 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
         const readouts = readoutsRef.current && !clean;
         if (readouts && (++fTick % 4 === 0 || formants.length === 0)) formants = m.transfer(a).formants;
         r.update(m, f, a, tele, view, dt);
+        skin?.update(m,a);
         gl.render(r.scene, camera);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalCompositeOperation = "source-over";
@@ -235,19 +251,19 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
         cssScale(ctx, w, h);
         if (r.caliper) {
           const [cx, cy] = r.project(r.caliper.x, r.caliper.y, r.caliper.z);
-          label(ctx, r.caliper.area <= 0.0005 ? "CLOSED" : `${r.caliper.area.toFixed(2)} CM²`, cx + 10, cy - 6, { size: 11, color: V.white, ls: 0.12 });
+          label(ctx, r.caliper.area <= 0.0005 ? canvasText("CLOSED") : `${r.caliper.area.toFixed(2)} CM²`, cx + 10, cy - 6, { size: 11, color: V.white, ls: 0.12 });
         }
         if (readouts) {
           const info = infoRef.current(m, f, tele).map((s) => s.toUpperCase());
           const slots = slotsRef.current(m, a, f, formants, tele);
           drawReadouts(ctx, { w, h, compact: r.compact, slotX: w - Math.min(340, w * 0.42), slotY: h - Math.min(236, h * 0.3) }, formantsRef.current ? formants : [], info, slots);
         }
-        overlayRef.current?.(ctx, r.faceView(m, f, a), m, f, a, { w, h, dt });
+        if(!recording.on||recording.owner?.options.subtitles!==false)overlayRef.current?.(ctx, r.faceView(m, f, a), m, f, a, { w, h, dt });
         // the hearts start beside the crown on the side the face looks to, and drift that way
         crown = r.crown(m);
         pet.update(elapsed, [crown.x + r.facing * 7 * crown.cmPx, crown.y + 0.5 * crown.cmPx], crown.cmPx);
         pet.draw(ctx, r.facing, crown.cmPx);
-        glow.apply(canvas, ctx, dpr);
+        if(!skin||skinId==="hologram"||skinId==="medical")glow.apply(canvas, ctx, dpr);
       }
       raf = requestAnimationFrame(loop);
     };
@@ -258,6 +274,7 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
       canvas.removeEventListener("dblclick", home);
       canvas.removeEventListener("pointermove", onHover);
       canvas.removeEventListener("pointerleave", offHead);
+      disposed=true;generation++;skin?.dispose();
       controls.dispose();
       r.dispose();
       gl.dispose();
@@ -269,7 +286,7 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
   if (failed)
     return (
       <div className="anatomy three">
-        <p className="no-webgl">3D needs WebGL, which this browser has turned off. Untick 3D for the flat view.</p>
+        <p className="no-webgl">{canvasText("3D needs WebGL, which this browser has turned off. Untick 3D for the flat view.")}</p>
       </div>
     );
   return (

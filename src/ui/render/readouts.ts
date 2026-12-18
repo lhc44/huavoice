@@ -1,3 +1,4 @@
+import {canvasText} from "../../huavoice/i18n.ts";
 /**
  * The face screen's readouts: formants and info lines in one corner, and four OP-1 style slots
  * (big numerals in each control's colour). Shared by the 2D and 3D anatomy views.
@@ -40,7 +41,7 @@ export function drawReadouts(ctx: CanvasRenderingContext2D, layout: ReadoutLayou
     y += 110;
   }
   for (const s of info) {
-    label(ctx, s, fx, y, { size: LABEL_MIN, color: TEXT.secondary, align: "right", ls: 0.14 });
+    label(ctx, canvasText(s), fx, y, { size: LABEL_MIN, color: TEXT.secondary, align: "right", ls: 0.14 });
     y += 16;
   }
   if (!slots.length) return;
@@ -51,10 +52,10 @@ export function drawReadouts(ctx: CanvasRenderingContext2D, layout: ReadoutLayou
   slots.slice(0, 4).forEach((s, i) => {
     const cx = gx0 + (i % 2) * cellW, cy = gy0 + Math.floor(i / 2) * cellH;
     dot(ctx, cx + 6, cy + 4, 4, s.color);
-    label(ctx, s.label.toUpperCase(), cx + 16, cy + 8, { size: 11, color: s.color, ls: 0.2 });
+    label(ctx, canvasText(s.label.toUpperCase()), cx + 16, cy + 8, { size: 11, color: s.color, ls: 0.2 });
     const by = cy + 18 + big * 1.1;
     if (s.ipa) ipaGlyph(ctx, cx + big * 0.6, by, s.value, big * 1.45, s.color);
-    else label(ctx, s.value.toUpperCase(), cx, by, { size: s.value.length > 3 ? big * 0.82 : big, color: s.color, weight: "m", ls: 0.04 });
+    else label(ctx, canvasText(s.value.toUpperCase()), cx, by, { size: s.value.length > 3 ? big * 0.82 : big, color: s.color, weight: "m", ls: 0.04 });
     if (s.unit) label(ctx, s.unit.toUpperCase(), s.ipa ? cx + big * 1.5 : cx + (s.value.length > 3 ? 0 : big * 1.64), s.ipa || s.value.length <= 3 ? by : by + 18, { size: 11, color: s.color, ls: 0.16 });
   });
 }
@@ -69,8 +70,8 @@ function drawReadoutsCompact(ctx: CanvasRenderingContext2D, layout: ReadoutLayou
       label(ctx, String(Math.round(formants[i])), 12 + i * cw + 26, 18, { size: 13, color: V.amber, ls: 0.06 });
     });
   }
-  label(ctx, info.slice(0, 2).join("   "), 12, 36, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.12 });
-  if (info.length > 2) label(ctx, info.slice(2).join("   "), 12, 50, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.12 });
+  label(ctx, info.slice(0, 2).map(canvasText).join("   "), 12, 36, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.12 });
+  if (info.length > 2) label(ctx, info.slice(2).map(canvasText).join("   "), 12, 50, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.12 });
   const four = slots.slice(0, 4);
   if (!four.length) return;
   const cw = (w - 24) / four.length, y0 = h - 82;
@@ -78,10 +79,10 @@ function drawReadoutsCompact(ctx: CanvasRenderingContext2D, layout: ReadoutLayou
   four.forEach((s, i) => {
     const cx = 12 + i * cw;
     dot(ctx, cx + 4, y0, 3, s.color);
-    label(ctx, s.label.toUpperCase(), cx + 12, y0 + 3, { size: LABEL_MIN, color: s.color, ls: 0.14 });
+    label(ctx, canvasText(s.label.toUpperCase()), cx + 12, y0 + 3, { size: LABEL_MIN, color: s.color, ls: 0.14 });
     const by = y0 + 18 + big;
     if (s.ipa) ipaGlyph(ctx, cx + big * 0.5, by, s.value, big * 1.4, s.color);
-    else label(ctx, s.value.toUpperCase(), cx, by, { size: s.value.length > 3 ? big * 0.62 : big, color: s.color, weight: "m", ls: 0.02 });
+    else label(ctx, canvasText(s.value.toUpperCase()), cx, by, { size: s.value.length > 3 ? big * 0.62 : big, color: s.color, weight: "m", ls: 0.02 });
     if (s.unit) label(ctx, s.unit.toUpperCase(), cx, by + 16, { size: LABEL_MIN, color: s.color, ls: 0.14 });
   });
 }

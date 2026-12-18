@@ -1,3 +1,4 @@
+import {translate} from "../../huavoice/i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store.ts";
 import { engine } from "../../audio/AudioEngine.ts";
@@ -202,7 +203,7 @@ function BeatText() {
   }, [steps]);
   return (
     <label className="sbn">
-      <span className="dim">Beat as text</span>
+      <span className="dim">{translate("Beat as text")}</span>
       <input
         value={text}
         title={`B kick, t hat, Pf snare, K rimshot, ^K inward, ! click, m hum (m:43 sets its note), . rest. Up to ${MAX_BEAT_STEPS} steps.`}

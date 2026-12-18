@@ -392,6 +392,8 @@ interface TuneRun {
 
 /** What a caller (Record video) does as a tune's run begins, ends or is stopped. */
 export interface TuneHooks {
+  /** Plan without playback, for local lossless audio generation. */
+  onPrepared?: (plan:Plan,source?:Partial<VoiceSource>)=>void;
   /** just before it's sent to the voice, after every wait (a throw: it isn't sung) */
   onStart?: () => void;
   /** sung to the end */
@@ -417,12 +419,13 @@ engine.onPlanned((m) => {
 });
 
 /** Play an imported score through the same timeline and Stop lifecycle as preset tunes. */
-export function scheduleImportedPlan(plan:Plan,events:{midi:number;t0:number;t1:number;syl:Syllable}[],source?:Partial<VoiceSource>){
+export function scheduleImportedPlan(plan:Plan,events:{midi:number;t0:number;t1:number;syl:Syllable}[],source?:Partial<VoiceSource>,hooks:TuneHooks={}){
   stopSinging();
+  hooks.onStart?.();
   const id=engine.schedule(plan,true,source), parent:number[]=[];
   events.forEach((n,i)=>parent.push(n.syl.melisma&&i>0?parent[i-1]:i));
   const syllables=events.map(n=>n.syl);
-  demoRun={id,times:events.map(n=>[n.t0,n.t1]),midi:events.map(n=>n.midi),text:syllables.map(n=>n.text),shown:parent.map(i=>written(syllables[i])),parent,from:events.map((_,i)=>i),end:plan.end,offset:null,hooks:{}};
+  demoRun={id,times:events.map(n=>[n.t0,n.t1]),midi:events.map(n=>n.midi),text:syllables.map(n=>n.text),shown:parent.map(i=>written(syllables[i])),parent,from:events.map((_,i)=>i),end:plan.end,offset:null,hooks};
   useSing.setState({syllables,playing:"hvf",at:-1,cursor:0});
 }
 /**
@@ -462,6 +465,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   const bpm = tune.bpm * st.tempo;
   const t0 = 0.35;
   const {plan,source}=prepareSong(notes,{body,bpm,t0,vibrato:st.vibrato},profile);
+  if(hooks.onPrepared){hooks.onPrepared(plan,source);return true;}
   hooks.onStart?.();
   const beat = 60 / bpm;
   let t = t0;

@@ -35,15 +35,18 @@ interface SpeechState {
   setCursor: (i: number) => void;
 }
 
+function speechDraft():Pick<SpeechState,"text"|"ipa"|"rate">{
+ const fallback={text:"你好，欢迎来到华声实验室。",ipa:false,rate:1};
+ if(inPlugin)return fallback;
+ try{const x=JSON.parse(localStorage.getItem("huavoice.speechDraft")??"null");return x&&typeof x.text==="string"&&typeof x.ipa==="boolean"&&typeof x.rate==="number"?{text:x.text.slice(0,20000),ipa:x.ipa,rate:Math.min(1.8,Math.max(.5,x.rate))}:fallback;}catch{return fallback;}
+}
 export const useSpeech = create<SpeechState>((set) => ({
-  text: "你好，欢迎来到华声实验室。",
-  ipa: false,
-  rate: 1,
+  ...speechDraft(),
   lines: [],
   cursor: 0,
   edit: (e) => {
     set(e);
-    if (inPlugin) engine.pluginSpeech(e);
+    if(inPlugin)engine.pluginSpeech(e);else try{const st=useSpeech.getState();localStorage.setItem("huavoice.speechDraft",JSON.stringify({text:st.text,ipa:st.ipa,rate:st.rate}));}catch{}
   },
   setCursor: (i) => {
     set({ cursor: i });
@@ -94,12 +97,14 @@ export function transcribe(phrases: { segments: Segment[]; intonation?: string }
   return phrases.map((p) => p.segments.map((s) => (s.stress === 1 ? "ˈ" : s.stress === 2 ? "ˌ" : "") + s.ipa + (s.wordEnd ? " " : "")).join("").trim() + (p.intonation === "question" ? "?" : "")).join(" | ");
 }
 
-export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang; tones?: number[]; mandarinVowels?: boolean; speechSource?: SpeechSource; retroflex?: boolean; mandarinPrecision?: boolean }): SpokenPlan {
+export interface SpeechRenderPlan {plan:Plan;source?:SpeechSource}
+export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang; tones?: number[]; mandarinVowels?: boolean; speechSource?: SpeechSource; retroflex?: boolean; mandarinPrecision?: boolean; onPrepared?:(render:SpeechRenderPlan)=>void }): SpokenPlan {
   const raw = planPhrases(phrases, { ...o, t0: 0 });
   const retro=o.retroflex?refineRetroflex(raw):raw;
   const pureMandarin=phrases.every(p=>p.segments.some(s=>s.pitch?.length)&&!p.segments.some(s=>s.english));
   const plan=o.mandarinPrecision&&pureMandarin?refinePrecision(retro,o.rate):retro;
   if (o.tones) applyMandarinTones(plan, wordSpans(phrases, plan), o.tones, o.f0);
+  if(o.onPrepared){o.onPrepared({plan,source:o.speechSource});return {plan,offset:null,id:-1,transcription:transcribe(phrases),words:wordSpans(phrases,plan)};}
   const id = engine.schedule({ gestures: plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: plan.segments, end: plan.end },true,o.speechSource);
   current = { plan, offset: null, id, transcription: transcribe(phrases), words: wordSpans(phrases, plan) };
   for (const l of listeners) l(current);
@@ -111,7 +116,7 @@ export function speakPhrases(phrases: { segments: Segment[]; intonation?: "state
  * resolves. Says nothing (null) if stopped meanwhile (the tab or the body changing) or asked to say
  * something else; a rebuild of the audio done meanwhile doesn't stop it.
  */
-export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; dialect?: DialectPreset; body: BodyMix; rate: number; f0: number; profile?: MandarinProfile }, ready?: () => Promise<void>): Promise<SpokenPlan | null> {
+export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; dialect?: DialectPreset; body: BodyMix; rate: number; f0: number; profile?: MandarinProfile; beforeSchedule?:()=>void; onPrepared?:(render:SpeechRenderPlan)=>void }, ready?: () => Promise<void>): Promise<SpokenPlan | null> {
   const token = ++speakToken;
   await ready?.();
   if (token !== speakToken || !text.trim()) return null;
@@ -129,6 +134,7 @@ export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; di
     if(precise)phrases=correctLexicalTones(phrases);
   }
   if (!phrases.length) return null;
+  o.beforeSchedule?.();
   return speakPhrases(mandarin?mandarinProsody(phrases,profile):phrases,{...o,lang,retroflex:mandarin&&["v7","v8"].includes(profile),mandarinPrecision:mandarin&&profile==="v8",mandarinVowels:mandarin&&["v4","v5","v6","v7","v8"].includes(profile),speechSource:mandarin&&["v5","v6","v7","v8"].includes(profile)&&phrases.some(p=>p.segments.some(s=>s.pitch?.length))?speechSource(o.body):undefined,englishSpeech:o.ipa || (!mandarin && lang === "en")});
 }
 

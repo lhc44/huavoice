@@ -128,7 +128,7 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
         const view = clean ? { ...st.view, calipers: false, grid: false } : st.view;
         const canEdit = interactiveRef.current;
         r.draw(ctx, m, f, a, tele, view, { hover: canEdit ? hoverRef.current : null, drag: canEdit ? (dragRef.current?.id ?? null) : null, showHandles: canEdit, dt, formants: formantsRef.current && !clean ? formants : [], slots: clean ? [] : slotsRef.current(m, a, f, formants, tele), info: clean ? [] : info.map((s) => s.toUpperCase()) });
-        overlayRef.current?.(ctx, r, m, f, a, { w, h, dt });
+        if(!recording.on||recording.owner?.options.subtitles!==false)overlayRef.current?.(ctx, r, m, f, a, { w, h, dt });
         glow.apply(canvas, ctx, dpr);
       }
       raf = requestAnimationFrame(loop);

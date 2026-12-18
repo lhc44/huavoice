@@ -1,3 +1,4 @@
+import {canvasText} from "../../huavoice/i18n.ts";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 import { sameBody } from "../body.ts";
@@ -60,8 +61,8 @@ export function TubeView() {
       p.lineTo(jx + nLen, nTop + off);
       beam(ctx, p, nc, 1, { dash });
     }
-    label(ctx, "NOSE", jx + nLen + 6, nTop + 3, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.16 });
-    label(ctx, open ? `VELUM OPEN ${velum.toFixed(2)} CM²` : "VELUM SHUT", jx, nTop - 12, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.16, align: "center" });
+    label(ctx, canvasText("NOSE"), jx + nLen + 6, nTop + 3, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.16 });
+    label(ctx, open ? canvasText("Velum")+" "+canvasText("Open")+" "+velum.toFixed(2)+" CM²" : canvasText("Velum")+" "+canvasText("Shut"), jx, nTop - 12, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.16, align: "center" });
 
     // silhouette and rings
     const top: Pt[] = [[x0, axisY - 3], ...secs.map((q) => [q.x, axisY - q.r] as Pt), [x1, axisY - secs[secs.length - 1].r]];
@@ -87,7 +88,7 @@ export function TubeView() {
       if (lx < lastRight + 8) continue;
       lastRight = lx + tw;
       seg(ctx, x, h - 26, x, h - 21, V.blueDim, 1);
-      label(ctx, name, lx, h - 9, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.16 });
+      label(ctx, canvasText(name), lx, h - 9, { size: LABEL_MIN, color: TEXT.secondary, ls: 0.16 });
     }
   });
   return <canvas ref={ref} className="instrument-canvas" aria-label="Area function of the simulated tube, lit by sound pressure" role="img" />;

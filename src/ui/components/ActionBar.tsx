@@ -10,6 +10,7 @@ import { useStore } from "../store.ts";
  * control.
  */
 export function ActionBar(props: { label: string; onSpace: () => void; children: ReactNode }) {
+  const t=useT();
   const err = useStore((s) => s.startError);
   const overloaded = useStore((s) => s.overloaded);
   const onSpace = useRef(props.onSpace);
@@ -32,12 +33,12 @@ export function ActionBar(props: { label: string; onSpace: () => void; children:
         <div className="act-row">{props.children}</div>
         {err && (
           <p className="act-error" role="alert">
-            Audio could not start: {err}. Press again to retry.
+            {t("Audio could not start")}: {err}. {t("Press again to retry.")}
           </p>
         )}
         {overloaded && (
           <p className="act-error" role="status">
-            This device can't keep up, so the voice breaks up or goes silent. Plugging in, or closing other tabs, may help.
+            {t("Device overloaded; close other tabs or use a faster device.")}
           </p>
         )}
       </div>

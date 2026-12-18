@@ -38,5 +38,5 @@ export function mandarinProsody(phrases:Phrase[],profile:MandarinProfile):Phrase
 }
 
 /** Keep a listener's chosen profile for normal speech; laboratory previews override it. */
-export function getMandarinProfile():MandarinProfile{try{let v=localStorage.getItem("huavoice.mandarinProfile");if(!localStorage.getItem("huavoice.precisionMigration")){if(v===null||v==="v7"){v="v8";localStorage.setItem("huavoice.mandarinProfile",v);}localStorage.setItem("huavoice.precisionMigration","1");}return v==="v2"||v==="v3"||v==="v4"||v==="v5"||v==="v6"||v==="v7"||v==="v8"?v:"v8";}catch{return "v8";}}
+export function getMandarinProfile():MandarinProfile{return "v8";}
 export function setMandarinProfile(v:MandarinProfile){try{localStorage.setItem("huavoice.mandarinProfile",v);}catch{}}

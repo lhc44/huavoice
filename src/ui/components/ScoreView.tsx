@@ -1,3 +1,4 @@
+import {canvasText} from "../../huavoice/i18n.ts";
 import { useEffect, useRef } from "react";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
@@ -45,11 +46,11 @@ export function ScoreView() {
   const ref = usePhosphor(({ ctx, w, h }) => {
     const sp = planRef.current;
     // the rows start right after the longest name
-    const left = 14 + Math.max(...ROWS.map((r) => labelWidth(ctx, r.name.toUpperCase(), NAME))) + 14;
+    const left = 14 + Math.max(...ROWS.map((r) => labelWidth(ctx, canvasText(r.name.toUpperCase()), NAME))) + 14;
     const right = w - 14, top = 18, bottom = h - 26;
     const rowH = (bottom - top) / (ROWS.length + 1);
-    ROWS.forEach((r, i) => label(ctx, r.name.toUpperCase(), 14, top + rowH * (i + 0.62), { ...NAME, color: core(r.color) }));
-    label(ctx, "PITCH", 14, top + rowH * (ROWS.length + 0.62), { ...NAME, color: core(V.amber) });
+    ROWS.forEach((r, i) => label(ctx, canvasText(r.name.toUpperCase()), 14, top + rowH * (i + 0.62), { ...NAME, color: core(r.color) }));
+    label(ctx, canvasText("PITCH"), 14, top + rowH * (ROWS.length + 0.62), { ...NAME, color: core(V.amber) });
     for (let i = 1; i <= ROWS.length + 1; i++) seg(ctx, left, top + rowH * i, right, top + rowH * i, V.frame, 1);
     if (!sp) {
       // on black over the rules, wrapped to the score's width

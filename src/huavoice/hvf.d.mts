@@ -4,5 +4,5 @@ export type Song = {version:"1.0";language:"zh-CN";mode:"sing";voice:Voice;title
 export type HVF = Speech|Song;
 export function validateHVF(p:unknown):HVF;
 export const EXAMPLES:{speech:Speech;sing:Song};
-export function promptFor(mode:"speech"|"sing"):string;
+export function promptFor(mode:"speech"|"sing",task?:"transcribe"|"creative"|"extract"|"score"|"compose"):string;
 

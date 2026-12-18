@@ -23,8 +23,8 @@ export function LangPick(props: { value: Lang; onChange: (l: Lang) => void; off?
   return (
     <div className="lang-pick" role="group" aria-label="Language">
       {LANGS.map((l) => (
-        <Chip key={l.value} on={!props.off && props.value === l.value} onClick={() => props.onChange(l.value)} title={l.name} aria-label={l.name}>
-          {l.value==="zh"?t("Mandarin"):l.label}
+        <Chip key={l.value} on={!props.off && props.value === l.value} onClick={() => props.onChange(l.value)} title={t(l.name)} aria-label={t(l.name)}>
+          {t(l.name)}
         </Chip>
       ))}
       {!props.off && props.value === "es" && props.dialect && props.onDialectChange && (

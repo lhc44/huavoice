@@ -4,6 +4,12 @@ function initial():Locale{try{return localStorage.getItem("huavoice.locale")==="
 if(typeof document!=="undefined")document.documentElement.lang=initial()==="zh"?"zh-CN":"en";
 export const useLocale=create<{locale:Locale;setLocale:(v:Locale)=>void}>(set=>({locale:initial(),setLocale:v=>{try{localStorage.setItem("huavoice.locale",v);}catch{} document.documentElement.lang=v==="zh"?"zh-CN":"en";set({locale:v});}}));
 const pairs:Record<string,string>={
+ "Audio could not start":"音频启动失败","Press again to retry.":"再次点击重试。","Device overloaded; close other tabs or use a faster device.":"本机实时计算负载过高，请关闭其他标签页或使用性能更好的设备。",
+ "Character skin":"人物皮肤","Classic wireframe":"经典线框","Hologram":"全息数字人","Medical cutaway":"医学剖面","Porcelain":"白瓷雕塑","Mechanical":"机械生命",
+ "Live vocal tract":"实时发声器官","Live creature airway":"实时动物声道","Sound":"音素","Lips":"嘴唇","Closed":"闭合","Spread":"展唇","Tongue tip":"舌尖","Tongue body":"舌体","Glottis":"声门","Velum":"软腭","Nose":"鼻腔","Teeth":"牙齿","Front":"前方","Area":"面积","Flow":"气流","Voiceless":"清音","Voiced":"浊音","Lungs":"肺压","Noise at":"噪声位置","Ring off":"共鸣关闭","Syllable":"音节","Note":"音符",
+ "Bilabial":"双唇","Labiodental":"唇齿","Dental":"齿音","Alveolar":"齿龈","Postalveolar":"龈后","Retroflex":"卷舌","Palatal":"硬腭","Velar":"软腭","Uvular":"小舌","Pharyngeal":"咽音","Glottal":"声门","Plosive":"塞音","Nasal":"鼻音","Trill":"颤音","Tap":"闪音","Fricative":"擦音","Lateral fricative":"舌侧擦音","Approximant":"近音",
+ "Dreamy":"梦幻","Joyful":"欢快","Somber":"深沉","Playful":"俏皮","Gentle":"柔和","Twinkle, twinkle":"小星星","Ночной ветер":"夜风","Daisy Bell":"黛西之歌","さくら さくら":"樱花","Made of air":"气息之歌","From the start":"从头开始","No words: the keys sing “ah”.":"未输入歌词，键盘将演唱“啊”。","No words: the notes say nothing.":"未输入文字，音符不会发声。","Beat as text":"节奏文本","Connecting…":"连接中…","Blocked by the browser":"浏览器已阻止","Plug one in":"请连接 MIDI 设备","Off":"关闭","Next:":"下一字：","Say it between two vowels":"在两个元音之间发音","3D needs WebGL, which this browser has turned off. Untick 3D for the flat view.":"当前浏览器未启用 WebGL。关闭 3D 可返回平面视图。",
+ "Neutro":"中性西语","Rioplatense":"拉普拉塔口音","Castellano":"卡斯蒂利亚口音","Source code on GitHub":"GitHub 源码","Opening":"开度","With host":"跟随宿主",
  "Precision Mandarin":"精准普通话",
  "Song engine":"演唱引擎","Original singing":"原版演唱","Mandarin diction":"中文咬字","Refined retroflex":"翘舌音优化",
  "Natural Mandarin":"自然普通话实验","New voice source":"独立声源",
@@ -14,3 +20,6 @@ const aliases:Record<string,string>={"中文演唱":"Sing","中文朗读":"Speak
 const reverse=Object.fromEntries(Object.entries(pairs).map(([en,zh])=>[zh,en]));
 export function translate(value:string,locale=useLocale.getState().locale){const key=aliases[value]??reverse[value]??value;return locale==="en"?key:pairs[key]??value;}
 export function useT(){const locale=useLocale(s=>s.locale);return (v:string)=>translate(v,locale);}
+
+const canvasPairs=Object.fromEntries(Object.entries(pairs).map(([k,v])=>[k.toLowerCase(),v]));
+export function canvasText(value:string){if(useLocale.getState().locale==="en")return value;const direct=canvasPairs[value.toLowerCase()];if(direct)return direct;for(const prefix of ["Voiced","Noise at","Lungs","Note","Syllable","Open","Velum open","Velum shut"]){if(value.toLowerCase().startsWith(prefix.toLowerCase()+" "))return (pairs[prefix]??(prefix==="Velum open"?"软腭开放":"软腭关闭"))+value.slice(prefix.length);}return value;}

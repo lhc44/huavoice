@@ -1,3 +1,5 @@
+import {Studio} from "../huavoice/Studio.tsx";
+import {useSkin,skins,type SkinId} from "../huavoice/skins/index.ts";
 import {useLocale,useT} from "../huavoice/i18n.ts";
 import {PronunciationLab} from "../huavoice/PronunciationLab.tsx";
 import { QuickImport } from "../huavoice/QuickImport.tsx";
@@ -13,7 +15,7 @@ import { VowelMap } from "./components/VowelMap.tsx";
 import { VoiceControls } from "./components/VoiceControls.tsx";
 import { Keys, MidiButton } from "./components/Keys.tsx";
 import { ActionBar, PrimaryButton } from "./components/ActionBar.tsx";
-import { Segmented, Toggle } from "./components/Controls.tsx";
+import { Segmented, Toggle, Menu } from "./components/Controls.tsx";
 import { Chip, Screen } from "./components/Screen.tsx";
 import { SpeakRight, speechInfo, speechSlots, speechWords } from "./components/SpeakPanel.tsx";
 import { BestiaryRight } from "./components/BestiaryPanel.tsx";
@@ -81,7 +83,7 @@ function TopBar() {
         }
       />
       <div className="topbar-right">
-        {!inPlugin && <><QuickImport /><PronunciationLab /><button className="hv-trigger" onClick={()=>setLocale(locale==="zh"?"en":"zh")}>{locale==="zh"?"English":"简体中文"}</button></>}
+        {!inPlugin && <><QuickImport /><Studio /><PronunciationLab /><button className="hv-trigger" onClick={()=>setLocale(locale==="zh"?"en":"zh")}>{locale==="zh"?"English":"简体中文"}</button></>}
         <label className="volume">
           <span>{t("Volume")}</span>
           <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} style={{ "--pos": `${volume * 100}%` } as React.CSSProperties} />
@@ -112,9 +114,10 @@ function ViewToggles() {
   const view = useStore((s) => s.view);
   const setView = useStore((s) => s.setView);
   const bestiary = useStore((s) => s.mode === "bestiary");
+  const {id,set}=useSkin();
   return (
     <div className="view-toggles">
-      {!bestiary && <Toggle label="3D" checked={view.threeD} onChange={(v) => setView({ threeD: v })} />}
+      {!bestiary && <><Menu<SkinId> label="Character skin" value={id} options={skins} onChange={v=>{set(v);if(v!=="classic")setView({threeD:true});}}/><Toggle label="3D" checked={view.threeD} onChange={(v) => {if(!v)set("classic");setView({ threeD: v });}} /></>}
       <Toggle label="声压" checked={view.pressure} onChange={(v) => setView({ pressure: v })} />
       {!bestiary && <Toggle label="气流" checked={view.particles} onChange={(v) => setView({ particles: v })} />}
       <Toggle label={bestiary ? "Labels" : "Measurements"} checked={view.calipers} onChange={(v) => setView({ calipers: v })} />

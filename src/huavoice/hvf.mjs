@@ -29,7 +29,13 @@ export const EXAMPLES={
  speech:{version:"1.0",mode:"speech",language:"zh-CN",voice:"female",text:"你好，欢迎来到华声实验室。",rate:1,pitchHz:205},
  sing:{version:"1.0",mode:"sing",language:"zh-CN",voice:"female",title:"原创测试旋律",bpm:90,notes:[{midi:60,beats:1,lyric:"你"},{midi:64,beats:1,lyric:"好"},{midi:67,beats:1,lyric:"呀"},{midi:65,beats:1,lyric:"~"},{midi:0,beats:1,lyric:""}]}
 };
-export function promptFor(mode){
- return "分析我提供的"+(mode==="sing"?"歌曲视频、音频、简谱、MIDI 或乐谱。提取单声部主唱旋律、歌词、音高和节奏；midi 为整数音高（60=C4），0=休止，beats 为拍数，~ 为上一字延音；一音符对应一个音节，可选 pinyin（带数字声调）。":"中文文本、语音或视频。提取准确文本，选择声线和语速。")+" 仅输出符合以下 HuaVoice HVF 1.0 示例的合法 JSON；voice 为 male/female/child。不确定的内容先询问或说明，不要编造旋律。\n"+JSON.stringify(EXAMPLES[mode],null,2);
+export function promptFor(mode,task=mode==="speech"?"transcribe":"extract"){
+ const objective=mode==="speech"?(task==="creative"?"根据我的主题创作自然、准确、适合朗读的中文稿。":"从我提供的语音、视频或文本提取忠实的中文朗读稿。保留语义与合理标点，不擅自改写。"):
+ task==="compose"?"根据我的主题创作原创单声部中文歌曲，旋律优先可唱性、音域与歌词节拍。不得声称已分析未提供的音频。":
+ task==="score"?"读取我提供的简谱、五线谱或 MIDI，明确调号、拍号、八度、临时升降号和音符时值，将主旋律转成绝对 MIDI 音高。":
+ "从我提供的音频或视频提取单声部主唱旋律及对应歌词。去掉伴奏，不要将歌词的普通话四声当作旋律。";
+ const rules=mode==="speech"?
+ ["text 为非空中文文本，最多1000字符；rate 0.5–1.8，默认1；pitchHz 可省略，范围70–400。","常见多音字依上下文处理，数字或专名可改写为准确读法；不添加旁白式说明。"]:
+ ["bpm 30–240；notes 1–500 个，整曲不超过300秒；beats 为拍数（四分音符=1），0.125–16；MIDI 整数24–96（60=C4）。","每个有声音符只对应一个可发音音节（优先单个汉字）。一字多音符时，第一个写汉字，后续写 ~；休止用 midi:0, lyric 为空字符串，休止后不可直接延音。","可选 pinyin 为单个带数字声调的拼音，例如行长的行 hang2。保留实际音符、时值与休止，不能把歌词和音符错位。","核对总时长=sum(beats)*60/bpm，逐句核对音节对应关系、八度、延音与休止。"];
+ return ["你是华声 HuaVoice Mandarin 1.0 的离线作品数据助手。华声使用物理发声合成，不接受音频波形或神经网络权重。",objective,"如素材不可访问、无法辨认或没有音高依据，先说明限制并请求必要信息，禁止编造分析结果。",...rules,"version 固定 1.0；language 固定 zh-CN；voice 只允许 male/female/child。检查数据后仅输出一个合法 JSON 对象，不要 Markdown、注释、额外字段或解释。",JSON.stringify(EXAMPLES[mode],null,2)].join("\n");
 }
-

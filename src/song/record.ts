@@ -5,10 +5,9 @@
  * (Safari, recent Chrome: what Instagram and TikTok take), else WebM. While a clip records, the
  * face screens leave out their measurements (`recording`), so what you see is what you get.
  */
-import { label } from "../ui/render/vector.ts";
-import { V } from "../ui/colors.ts";
 
-const W = 720, H = 1280;
+export interface ClipOptions {ratio?:"9:16"|"16:9"|"1:1";title?:string;watermark?:boolean;background?:string;subtitles?:boolean}
+export const dimensions=(ratio:ClipOptions["ratio"])=>ratio==="16:9"?[1280,720]:ratio==="1:1"?[900,900]:[720,1280];
 /** the band at the foot that holds the wordmark */
 const FOOT = 150;
 const TYPES = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
@@ -49,7 +48,7 @@ export class Clip {
    * Starts recording `source()`, read every frame (the face's canvas changes when 2D/3D is
    * toggled); throws (having let go of everything it took) if the browser can't.
    */
-  constructor(source: () => HTMLCanvasElement | null, audio: MediaStream) {
+  constructor(source: () => HTMLCanvasElement | null, audio: MediaStream, readonly options:ClipOptions={}) {
     this.type = pickType()!;
     recording.owner = this;
     try {
@@ -61,21 +60,24 @@ export class Clip {
   }
 
   private begin(source: () => HTMLCanvasElement | null, audio: MediaStream): void {
+    const [W,H]=dimensions(this.options.ratio);
+    const footer=this.options.watermark===false&&!this.options.title?0:Math.min(FOOT,H*.12);
     this.frame.width = W;
     this.frame.height = H;
     const ctx = this.frame.getContext("2d")!;
     const draw = () => {
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1;
-      ctx.fillStyle = "#000";
+      ctx.fillStyle = this.options.background??"#000";
       ctx.fillRect(0, 0, W, H);
       const src = source();
       const sw = src?.width ?? 0, sh = src?.height ?? 0;
       if (src && sw > 0 && sh > 0) {
-        const k = Math.min(W / sw, (H - FOOT) / sh);
-        ctx.drawImage(src, (W - sw * k) / 2, (H - FOOT - sh * k) / 2, sw * k, sh * k);
+        const k = Math.min(W / sw, (H - footer) / sh);
+        ctx.drawImage(src, (W - sw * k) / 2, (H - footer - sh * k) / 2, sw * k, sh * k);
       }
-      label(ctx, "CHIMERA", W / 2, H - FOOT / 2, { size: 30, color: V.blue, weight: "m", ls: 0.34, align: "center" });
+      if(footer){ctx.fillStyle="#edf6ff";ctx.font="500 26px system-ui, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(this.options.title||"华声 HuaVoice",W/2,H-footer*.63,W*.92);
+      if(this.options.watermark!==false&&this.options.title){ctx.font="16px system-ui, sans-serif";ctx.fillText("HuaVoice · Mandarin 1.0",W/2,H-footer*.27);}}
       this.raf = requestAnimationFrame(draw);
     };
     draw();

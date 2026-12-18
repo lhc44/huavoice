@@ -1,3 +1,4 @@
+import {useT} from "../../huavoice/i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store.ts";
 import { midiSupported } from "../midi.ts";
@@ -116,6 +117,7 @@ export function Keys() {
 
 /** Connect a MIDI keyboard (a chip in the keys screen's header); says what is connected. */
 export function MidiButton() {
+  const t=useT();
   const midi = useStore((s) => s.midi);
   const setMidi = useStore((s) => s.setMidi);
   if (!midiSupported()) return null;
@@ -131,8 +133,8 @@ export function MidiButton() {
             : "Plug one in"
           : "Off";
   return (
-    <Chip on={on} onClick={() => setMidi(!on)} className="midi-chip" title={`MIDI keyboard: ${status}. ${on ? "Press to disconnect." : "Press to connect (the browser asks for access)."}`}>
-      MIDI{midi.status === "off" ? "" : `: ${status}`}
+    <Chip on={on} onClick={() => setMidi(!on)} className="midi-chip" title={`MIDI · ${t(status)}`}>
+      MIDI{midi.status === "off" ? "" : `: ${t(status)}`}
     </Chip>
   );
 }
