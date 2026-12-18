@@ -1,4 +1,4 @@
-import {clipLayout,drawClipOverlay,type ClipStats} from "./clipOverlay.ts";
+import {clipLayout,drawClipOverlay,advanceHud,type HudHistory,type ClipStats} from "./clipOverlay.ts";
 /**
  * A video of the head singing: the face screen's canvas copied each frame into a 9:16 frame (black
  * above and below, which the vector look already is) with the wordmark at the foot, and the voice
@@ -95,7 +95,7 @@ export class Clip {
     this.frame.width = W;
     this.frame.height = H;
     const ctx = this.frame.getContext("2d")!;
-    let lastDraw=-Infinity,lastWord="",lastWordAt=-Infinity;const origin=performance.now();
+    let lastDraw=-Infinity,lastWord="",lastWordAt=-Infinity;const origin=performance.now();const history:HudHistory={points:[]};
     const draw = (now=performance.now()) => {
       if(now-lastDraw<30){this.raf=requestAnimationFrame(draw);return;}lastDraw=now;
       ctx.globalCompositeOperation = "source-over";
@@ -109,9 +109,10 @@ export class Clip {
         ctx.drawImage(src,area.x+(area.w-sw*k)/2,area.y+(area.h-sh*k)/2,sw*k,sh*k);
       }
       const stats=this.options.stats?.();if(stats?.word){lastWord=stats.word;lastWordAt=now;}else if(now-lastWordAt>850)lastWord="";
-      drawClipOverlay(ctx,W,H,layout,stats,lastWord,this.options.info===true,this.options.subtitles!==false&&this.options.captionPosition==="bottom"&&!!this.options.stats,this.options.textEffect??"classic",(now-origin)/1000,footer,!!this.options.english);
-      if(footer){ctx.fillStyle="#edf6ff";ctx.font=`500 ${26*scale}px system-ui, sans-serif`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(this.options.title||"华声 HuaVoice",W/2,H-footer*(this.options.title&&this.options.watermark!==false?.63:.5),W*.92);
-      if(this.options.watermark!==false&&this.options.title){ctx.font=`${16*scale}px system-ui, sans-serif`;ctx.fillText("HuaVoice · Mandarin 1.0",W/2,H-footer*.27);}}
+      const clock=(now-origin)/1000;if(this.options.info)advanceHud(history,clock,stats?.f0??null);
+      drawClipOverlay(ctx,W,H,layout,stats,lastWord,this.options.info===true,this.options.subtitles!==false&&this.options.captionPosition==="bottom"&&!!this.options.stats,this.options.textEffect??"classic",clock,footer,!!this.options.english,history);
+      if(footer){ctx.fillStyle="#dce7e4";ctx.font=`500 ${24*scale}px system-ui, sans-serif`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(this.options.title||"华声 HuaVoice",W/2,H-footer*(this.options.title&&this.options.watermark!==false?.63:.5),W*.92);
+      if(this.options.watermark!==false&&this.options.title){ctx.fillStyle="#91a8a4";ctx.font=`${14*scale}px system-ui, sans-serif`;ctx.fillText("HuaVoice · Mandarin 1.0",W/2,H-footer*.27);}}
       (this.video[0] as CanvasCaptureMediaStreamTrack|undefined)?.requestFrame?.();
       this.raf = requestAnimationFrame(draw);
     };

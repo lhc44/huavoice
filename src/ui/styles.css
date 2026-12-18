@@ -3023,3 +3023,36 @@ html.in-browser .resize-grip {
 }
 
 .hv-save-link{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 10px;color:#eaf7ff;background:#16394c;border:1px solid #3487c4;text-decoration:none;font:inherit;overflow-wrap:anywhere}.hv-file-actions{gap:6px}.hv-file-actions>a:first-child{background:#245875;font-weight:600}.hv-exported{border:1px solid #285066;padding:8px;display:grid;gap:8px}.hv-render-progress{background:#102632;padding:8px;display:grid;gap:6px;font-size:13px}.hv-render-progress progress{width:100%}.hv-paste-hint{border:1px solid #285066;padding:8px;color:#a9dcf8;line-height:1.45}@media(max-width:760px){.hv-file-actions>a,.hv-file-actions>button{flex:1 1 120px;min-height:44px}.hv-render-progress button{min-height:42px}.hv-paste-hint{font-size:14px}}
+
+/* P4.6 / Voice Trace studio: independent columns, no flex shrink or cascading wrap. */
+.app:not(.in-plugin) .hv-studio{width:min(480px,calc(100vw - 24px));border-color:#38675e;background:#091518;gap:12px;border-radius:12px;display:flex;flex-direction:column;align-items:stretch}
+.hv-studio>*{flex-shrink:0;min-width:0;max-width:100%}
+.app:not(.in-plugin) .hv-studio header{background:#091518;padding:8px 0 12px;border-bottom:1px solid #29423e}
+.hv-studio header strong{font-size:17px;letter-spacing:.025em}
+.app:not(.in-plugin) .hv-studio button,.app:not(.in-plugin) .hv-studio select,.app:not(.in-plugin) .hv-studio input:not([type=range]):not([type=checkbox]):not([type=color]){border-color:#365650;background:#122326;border-radius:6px;min-width:0;box-sizing:border-box}
+.app:not(.in-plugin) .hv-studio .hv-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:7px}
+.app:not(.in-plugin) .hv-studio .hv-actions>*{min-width:0;max-width:100%;width:100%;box-sizing:border-box;line-height:1.35;text-align:center;overflow-wrap:break-word;flex:none;min-height:38px}
+.app:not(.in-plugin) .hv-studio button[aria-pressed=true]{background:#254b43;border-color:#8ce8ca;color:#c3f6e5}
+.hv-studio h3{font-size:13px;color:#a9c5bd;letter-spacing:.05em;margin:0 0 2px;font-weight:600}
+.hv-studio .hv-work-library,.hv-studio .hv-visual-settings,.hv-studio .hv-trim-settings{min-width:0;display:block;background:#0d1d20;border:1px solid #29423e;border-radius:8px;padding:10px}
+.hv-studio details summary{cursor:pointer;font-size:14px;color:#c8e3db;line-height:1.5;overflow-wrap:anywhere}
+.hv-studio details summary span{display:block;color:#8ca6a0;font-size:12px;margin-left:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hv-work-content,.hv-visual-content,.hv-trim-content{display:grid;gap:10px;margin-top:12px;min-width:0}
+.hv-studio .hv-studio-settings{padding:12px;border:1px solid #29423e;border-radius:8px;gap:10px;min-width:0}
+.app:not(.in-plugin) .hv-studio .hv-studio-settings label,.app:not(.in-plugin) .hv-studio .hv-work-library label{display:grid;grid-template-columns:minmax(74px,.8fr) minmax(0,1.65fr);align-items:center;gap:8px;font-size:13px;line-height:1.35;min-width:0;white-space:normal}
+.app:not(.in-plugin) .hv-studio .hv-studio-settings select,.app:not(.in-plugin) .hv-studio .hv-studio-settings input:not([type=checkbox]):not([type=color]),.app:not(.in-plugin) .hv-studio .hv-work-library select,.app:not(.in-plugin) .hv-studio .hv-work-library input{width:100%;max-width:100%;min-width:0}
+.app:not(.in-plugin) .hv-studio .hv-studio-settings label:has(input[type=checkbox]){grid-template-columns:22px minmax(0,1fr);gap:8px}
+.hv-studio .hv-studio-settings input[type=checkbox]{margin:0;accent-color:#8ce8ca}
+.hv-studio .hv-studio-settings input[type=color]{width:44px;height:32px}
+.hv-studio .hv-record-controls{display:grid;gap:8px;padding:12px;background:#0d1d20;border:1px solid #29423e;border-radius:8px}
+.app:not(.in-plugin) .hv-studio .hv-record-main button:first-child{grid-column:1/-1;background:#9ce6cd;color:#102d25;border-color:#9ce6cd;font-weight:700;min-height:44px}
+.app:not(.in-plugin) .hv-studio .hv-record-main button:only-child,.app:not(.in-plugin) .hv-studio .hv-record-main button:nth-child(2),.app:not(.in-plugin) .hv-studio .hv-record-secondary button:only-child{grid-column:1/-1}
+.hv-studio .hv-take{border:1px solid #37665b;background:#0d1d20;padding:12px;border-radius:8px;gap:10px;min-width:0}
+.hv-studio .hv-take video,.hv-studio .hv-take audio{display:block;border-radius:6px;max-width:100%}
+.hv-studio .hv-take label{display:block;min-width:0;font-size:13px;line-height:1.5}
+.hv-studio .hv-take input[type=range]{width:100%;max-width:100%;box-sizing:border-box;margin:7px 0 0}
+.app:not(.in-plugin) .hv-studio .hv-file-actions>a:first-child{grid-column:1/-1;background:#9ce6cd;border:1px solid #9ce6cd;color:#102d25;font-weight:700}
+.hv-studio .hv-file-actions>a{border-color:#365650;background:#122326;border-radius:6px}
+.hv-studio small,.hv-studio .hv-status{font-size:12px;line-height:1.5;color:#99b7af;overflow-wrap:anywhere}
+@media(max-width:760px){.app:not(.in-plugin) .hv-studio{width:auto;max-height:calc(88dvh - env(safe-area-inset-bottom));gap:10px;padding:12px}.app:not(.in-plugin) .hv-studio .hv-actions>*{min-height:44px}.app:not(.in-plugin) .hv-studio .hv-studio-settings label,.app:not(.in-plugin) .hv-studio .hv-work-library label{font-size:14px}.app:not(.in-plugin) .hv-studio .hv-studio-settings select,.app:not(.in-plugin) .hv-studio .hv-work-library select{font-size:14px}}
+@media(max-width:350px){.app:not(.in-plugin) .hv-studio .hv-studio-settings label:not(:has(input[type=checkbox])),.app:not(.in-plugin) .hv-studio .hv-work-library label{grid-template-columns:minmax(0,1fr);gap:4px}.hv-studio .hv-record-controls,.hv-studio .hv-studio-settings,.hv-studio .hv-take{padding:9px}}

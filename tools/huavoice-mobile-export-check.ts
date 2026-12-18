@@ -7,7 +7,7 @@ const browser=await chromium.launch({headless:true,args:["--no-sandbox","--disab
 const origin="http://127.0.0.1:18746/";
 try{
  await Bun.sleep(400);
- for(const [w,h,mobile,quality] of [[390,844,true,"720p"],[1440,900,false,"720p"]] as const){
+ for(const [w,h,mobile,quality] of [[390,844,true,"1080p"],[1440,900,false,"720p"]] as const){
   if(process.argv[2]&&Number(process.argv[2])!==w)continue;
   const ctx=await browser.newContext({viewport:{width:w,height:h},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1,acceptDownloads:true});
   await ctx.addInitScript(()=>{
