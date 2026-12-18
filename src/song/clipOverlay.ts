@@ -1,14 +1,20 @@
 /** HuaVoice's own recording identity: a living pitch ribbon and three articulation dials.
  * Everything in the HUD is measured or derived from the current synth; no simulated readings. */
 import type {TextEffect} from "./record.ts";
+export type CaptionFrame={key:unknown;text:string;before:string[];after:string[];progress:number};
+/** Stable neighbours from the actual score; melisma belongs to one lyric. */
+export function captionFrame(words:readonly string[],i:number,key:unknown,progress:number):CaptionFrame{
+ return {key,text:words[i]??"",before:words.slice(Math.max(0,i-2),i),after:words.slice(i+1,i+3),progress:Math.max(0,Math.min(1,progress))};
+}
 export interface ClipStats {
+ caption?:CaptionFrame|null;
  word:string|null; pitch:string; f0:number|null; db:number|null; tempo:string; voice:string;
  parts:{label:string;value:string;fraction:number}[];
  /** Signed, real samples of the audio graph, reused by the caller. */
  wave?:Float32Array;
 }
 type Box={x:number;y:number;w:number;h:number};
-export interface ClipLayout {head:Box;panel:Box|null;top:number;bottom:number;unit:number}
+export interface ClipLayout {head:Box;panel:Box|null;lyrics:Box|null;top:number;bottom:number;unit:number}
 export interface HudHistory {points:{time:number;hz:number|null}[]}
 export function advanceHud(h:HudHistory,time:number,hz:number|null){
  const p=h.points,last=p.at(-1);
@@ -18,11 +24,13 @@ export function advanceHud(h:HudHistory,time:number,hz:number|null){
 }
 export function clipLayout(w:number,h:number,info:boolean,sub:boolean,footer:number):ClipLayout{
  const u=Math.min(w,h)/720,top=info?112*u:0,wide=w/h>=1.3,side=info&&wide?Math.min(390*u,w*.32):0;
- const bottom=footer+(sub?92*u:0)+(info&&!wide?174*u:0);
- const panel=info?wide?{x:w-side+12*u,y:top+Math.max(0,(h-top-bottom-270*u)/2),w:side-34*u,h:270*u}:{x:30*u,y:h-footer-(sub?92*u:0)-166*u,w:w-60*u,h:158*u}:null;
- return {head:{x:0,y:top,w:w-side,h:Math.max(1,h-top-bottom)},panel,top,bottom,unit:u};
+ const band=sub?112*u:0,bottom=footer+band+(info&&!wide?174*u:0);
+ const panel=info?wide?{x:w-side+12*u,y:top+Math.max(0,(h-top-bottom-270*u)/2),w:side-34*u,h:270*u}:{x:30*u,y:h-footer-166*u,w:w-60*u,h:158*u}:null;
+ const head={x:0,y:top,w:w-side,h:Math.max(1,h-top-bottom)};
+ const lyrics=sub?{x:24*u,y:top+head.h,w:head.w-48*u,h:band}:null;
+ return {head,panel,lyrics,top,bottom,unit:u};
 }
-export function drawClipOverlay(ctx:CanvasRenderingContext2D,w:number,h:number,layout:ClipLayout,stats:ClipStats|undefined,word:string,info:boolean,sub:boolean,effect:TextEffect,clock:number,footer:number,en:boolean,history?:HudHistory){
+export function drawClipOverlay(ctx:CanvasRenderingContext2D,w:number,h:number,layout:ClipLayout,stats:ClipStats|undefined,word:string,info:boolean,sub:boolean,effect:TextEffect,clock:number,footer:number,en:boolean,history?:HudHistory,captionMode:"single"|"rolling"="single",caption?:CaptionFrame|null){
  const u=layout.unit,pad=30*u,ink="#dce7e4",quiet="#91a8a4",mint="#8ce8ca",amber="#f2ca85",rail="#29423e";
  const font=(n:number,bold=false,mono=false)=>ctx.font=`${bold?600:400} ${n*u}px ${mono?"ui-monospace, monospace":'system-ui,"Microsoft YaHei",sans-serif'}`;
  const text=(s:string,x:number,y:number,n:number,color:string,bold=false,max?:number,mono=false)=>{font(n,bold,mono);ctx.fillStyle=color;ctx.fillText(s,x,y,max??w-pad*2);};
@@ -48,7 +56,7 @@ export function drawClipOverlay(ctx:CanvasRenderingContext2D,w:number,h:number,l
   const p=layout.panel!,wide=w/h>=1.3;
   const gx=p.x,gy=p.y+24*u,gw=p.w,gh=(wide?95:48)*u;
   text(en?"PITCH TRACE":"音高轨迹",gx,p.y+9*u,14,quiet,true);
-  ctx.textAlign="right";text("3s",gx+gw,p.y+9*u,12,quiet,false,40*u,true);ctx.textAlign="left";
+
   for(let i=0;i<3;i++){const y=gy+gh*i/2;ctx.beginPath();ctx.moveTo(gx,y);ctx.lineTo(gx+gw,y);stroke(rail,.7);}
   if(history){let connected=false;ctx.beginPath();for(const q of history.points){if(q.hz===null||q.time<clock-3){connected=false;continue;}const x=gx+gw*Math.max(0,Math.min(1,1-(clock-q.time)/3));const level=Math.max(0,Math.min(1,Math.log2(q.hz/55)/4.5));const y=gy+gh*(1-level);if(connected)ctx.lineTo(x,y);else ctx.moveTo(x,y);connected=true;}stroke(amber,1.8);}
   // The three dials are purposely open, with no dashboard card or horizontal bars.
@@ -64,15 +72,34 @@ export function drawClipOverlay(ctx:CanvasRenderingContext2D,w:number,h:number,l
    text(a.label,cx,cy+r+9*u,wide?13:14,col,false,p.w/3-8*u);ctx.textAlign="left";
   });
  }
- if(sub&&word){
-  const y=h-footer-46*u,sz=Math.min(52*u,Math.max(26*u,(w-2*pad)/Math.max(1,[...word].length)*.85));
-  ctx.font=`700 ${sz}px system-ui,"Microsoft YaHei",sans-serif`;ctx.textAlign="center";
-  const width=Math.min(w-2*pad,ctx.measureText(word).width);
-  ctx.lineJoin="round";ctx.strokeStyle="#061019";ctx.lineWidth=3*u;ctx.strokeText(word,w/2,y,w-2*pad);
-  if(effect==="rainbow"){const g=ctx.createLinearGradient(w/2-width/2,y,w/2+Math.max(1,width/2),y);for(let i=0;i<=6;i++)g.addColorStop(i/6,`hsl(${(i*60+clock*90)%360} 95% 72%)`);ctx.fillStyle=g;}
-  else if(effect==="gold"){const g=ctx.createLinearGradient(0,y-sz/2,0,y+sz/2);g.addColorStop(0,"#fff6d0");g.addColorStop(.5,"#ffda83");g.addColorStop(1,"#c58a37");ctx.fillStyle=g;}
-  else {ctx.fillStyle=effect==="classic"?"#b7edff":"#f5fbff";if(effect==="neon"){ctx.shadowColor="#2ac9ff";ctx.shadowBlur=9*u;}}
-  ctx.fillText(word,w/2,y,w-2*pad);ctx.shadowBlur=0;
+ if(sub&&word&&layout.lyrics){
+  const b=layout.lyrics,y=b.y+b.h/2,center=b.x+b.w/2;
+  // Captions never enter the character canvas or the HUD. Fit every token in
+  // its own slot; even very long English words cannot escape the safe zone.
+  const drawWord=(value:string,x:number,sz:number,max:number,current:boolean,alpha=1)=>{
+   if(!value)return;
+   ctx.save();ctx.globalAlpha=alpha;ctx.font=`700 ${sz*u}px system-ui,"Microsoft YaHei",sans-serif`;ctx.textAlign="center";
+   const width=Math.min(max,ctx.measureText(value).width);
+   if(!current)ctx.fillStyle="#91a8a4";
+   else {
+    ctx.lineJoin="round";ctx.strokeStyle="#061019";ctx.lineWidth=2*u;ctx.strokeText(value,x,y,max);
+    if(effect==="rainbow"){const g=ctx.createLinearGradient(x-width/2,y,x+Math.max(1,width/2),y);for(let i=0;i<=6;i++)g.addColorStop(i/6,`hsl(${(i*60+clock*90)%360} 95% 72%)`);ctx.fillStyle=g;}
+    else if(effect==="gold"){const g=ctx.createLinearGradient(0,y-sz*u/2,0,y+sz*u/2);g.addColorStop(0,"#fff6d0");g.addColorStop(.5,"#ffda83");g.addColorStop(1,"#c58a37");ctx.fillStyle=g;}
+    else {ctx.fillStyle=effect==="classic"?"#b7edff":"#f5fbff";if(effect==="neon"){ctx.shadowColor="#2ac9ff";ctx.shadowBlur=6*u;}}
+   }
+   ctx.fillText(value,x,y,max);ctx.restore();
+  };
+  if(captionMode==="rolling"&&caption){
+   // Five slots, current word centered and enlarged. Advance from the actual
+   // note clock rather than a timer, so repeated characters and ties stay correct.
+   const slot=b.w/5,prev=caption.before,next=caption.after;
+   const list=[prev.at(-2)??"",prev.at(-1)??"",word,next[0]??"",next[1]??""];
+   const ease=Math.min(1,caption.progress*6),grow=1-(1-ease)**3;
+   ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip();
+   for(let i=0;i<5;i++)drawWord(list[i],b.x+slot*(i+.5+1-grow),i===2?38+14*grow:24,slot-12*u,i===2,i===2?1:Math.abs(i-2)===1?.72:.4);
+   ctx.restore();
+  }else drawWord(word,center,52,b.w-20*u,true);
  }
+
  ctx.restore();
 }

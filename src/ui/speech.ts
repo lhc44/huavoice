@@ -1,3 +1,4 @@
+import {captionFrame,type CaptionFrame} from "../song/clipOverlay.ts";
 import {blendVowels,comfortSource} from "../huavoice/softVoice.ts";
 import {normalizeMandarinText,correctLexicalTones,explicitShortPinyin} from "../huavoice/language.ts";
 import {refinePrecision} from "../huavoice/precision.ts";
@@ -189,6 +190,13 @@ export function spokenWordNow(): { key: string; text: string } | null {
   const pt = t - p.offset;
   const i = p.words.findIndex((w) => pt >= w.t0 && pt < w.t1 + 0.05);
   return i < 0 ? null : { key: `${p.id}:${i}`, text: p.words[i].text };
+}
+
+export function spokenCaptionNow():CaptionFrame|null{
+ const p=current,t=engine.voiceClock();
+ if(!p||p.offset===null||t===null||p.id===cutId)return null;
+ const pt=t-p.offset,i=p.words.findIndex(w=>pt>=w.t0&&pt<w.t1+.05);
+ if(i<0)return null;const w=p.words[i];return captionFrame(p.words.map(x=>x.text),i,`${p.id}:${i}`,(pt-w.t0)/Math.max(.001,w.t1-w.t0));
 }
 
 // ---- in the plugin: what Rust is saying

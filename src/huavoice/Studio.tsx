@@ -11,8 +11,8 @@ import {useEffect,useRef,useState} from "react";
 import {useLocale} from "./i18n.ts";
 import {engine} from "../audio/AudioEngine.ts";
 import {useStore} from "../ui/store.ts";
-import {useSing,playTune,stopSinging,sungNow,sungMidiNow,TUNES,tickSinging} from "../ui/singing.ts";
-import {useSpeech,speakText,speakingNow,stopSpeaking,currentPlan,spokenWordNow} from "../ui/speech.ts";
+import {useSing,playTune,stopSinging,sungNow,sungCaptionNow,sungMidiNow,TUNES,tickSinging} from "../ui/singing.ts";
+import {useSpeech,speakText,speakingNow,stopSpeaking,currentPlan,spokenWordNow,spokenCaptionNow} from "../ui/speech.ts";
 import {Clip,canRecord,type ClipOptions,type TextEffect,type VideoQuality,dimensions} from "../song/record.ts";
 import {AudioTake,decode,encodeWav,download,trimVideo} from "./media.ts";
 type Take=Clip|AudioTake;
@@ -22,7 +22,8 @@ export function Studio(){
  const imported=useImportedSong(s=>s.song),project=useImportedSong(s=>s.project),workId=useImportedSong(s=>s.workId),studioRequest=useImportedSong(s=>s.studioRequest);
  const works=useWorks(s=>s.items);const [workBusy,setWorkBusy]=useState(false),[workNameEdit,setWorkNameEdit]=useState("");
 
- const mode=useStore(s=>s.mode),[open,setOpen]=useState(false),[format,setFormat]=useState<"video"|"audio">("video"),[ratio,setRatio]=useState<NonNullable<ClipOptions["ratio"]>>("9:16"),[quality,setQuality]=useState<VideoQuality>("720p"),[info,setInfo]=useState(true),[captionPosition,setCaptionPosition]=useState<"mouth"|"bottom">("mouth"),[sub,setSub]=useState(true),[mark,setMark]=useState(true),[title,setTitle]=useState(""),[background,setBackground]=useState("#000000"),[textEffect,setTextEffect]=useState<TextEffect>("classic");
+ const tempo=useSing(s=>s.tempo),setTempo=useSing(s=>s.setTempo);
+ const mode=useStore(s=>s.mode),[open,setOpen]=useState(false),[format,setFormat]=useState<"video"|"audio">("video"),[ratio,setRatio]=useState<NonNullable<ClipOptions["ratio"]>>("9:16"),[quality,setQuality]=useState<VideoQuality>("720p"),[info,setInfo]=useState(true),[captionMode,setCaptionMode]=useState<"single"|"rolling">("single"),[headScale,setHeadScale]=useState(.94),[sub,setSub]=useState(true),[mark,setMark]=useState(true),[title,setTitle]=useState(""),[background,setBackground]=useState("#000000"),[textEffect,setTextEffect]=useState<TextEffect>("classic");
  const [status,setStatus]=useState(""),[active,setActive]=useState(false),[busy,setBusy]=useState(false),[elapsed,setElapsed]=useState(0),[saved,setSaved]=useState<Saved|null>(null),[range,setRange]=useState<[number,number]>([0,0]),[audio,setAudio]=useState<AudioBuffer|null>(null),[trimming,setTrimming]=useState(false);
  const [exported,setExported]=useState<Saved|null>(null),[finalizing,setFinalizing]=useState<number|null>(null),[videoInfo,setVideoInfo]=useState(""),[qualityNotice,setQualityNotice]=useState("");
  const resultRef=useRef<HTMLDivElement|null>(null),exportUrl=useRef<string|null>(null);
@@ -84,11 +85,12 @@ export function Studio(){
    const midi=note??(t&&t.voicing>.3&&t.f0>20?Math.round(69+12*Math.log2(t.f0/440)):null);
    const pitch=midi===null?"—":["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"][(midi%12+12)%12]+(Math.floor(midi/12)-1);
    const part=(k:"larynx"|"lipAp"|"velum",label:string)=>{const spec=ARTIC_SPECS[k],v=a[k];return {label,value:Number.isFinite(v)?v.toFixed(2):"—",fraction:Number.isFinite(v)?(v-spec.min)/(spec.max-spec.min):0};};
-   const bpm=useImportedSong.getState().song?.bpm??(TUNES.find(x=>x.id===s.tune)?.bpm??0)*s.tempo;
+   const bpm=(useImportedSong.getState().song?.bpm??TUNES.find(x=>x.id===s.tune)?.bpm??0)*tempo;
    const body=nearestBody(st.body);
-   return {wave:info&&analyser?wave:undefined,word:(st.mode==="sing"?sungNow():st.mode==="speak"?spokenWordNow():null)?.text?.replace(/-$/,"")??null,pitch,f0:t&&t.voicing>.3&&t.f0>20?t.f0:null,db:t&&Number.isFinite(t.outRms)?Math.max(-90,20*Math.log10(Math.max(1e-5,t.outRms))):null,tempo:st.mode==="sing"?bpm.toFixed(0)+" BPM":st.mode==="speak"?useSpeech.getState().rate.toFixed(2)+"×":"—",voice:body==="male"?l("男声","Male"):body==="female"?l("女声","Female"):l("童声","Child"),parts:[part("larynx",l("喉位变化","Larynx")),part("lipAp",l("唇开度","Lips")),part("velum",l("软腭开度","Velum"))]};
+   const caption=st.mode==="sing"?sungCaptionNow():st.mode==="speak"?spokenCaptionNow():null;
+   return {caption,wave:info&&analyser?wave:undefined,word:(st.mode==="sing"?sungNow():st.mode==="speak"?spokenWordNow():null)?.text?.replace(/-$/,"")??null,pitch,f0:t&&t.voicing>.3&&t.f0>20?t.f0:null,db:t&&Number.isFinite(t.outRms)?Math.max(-90,20*Math.log10(Math.max(1e-5,t.outRms))):null,tempo:st.mode==="sing"?bpm.toFixed(0)+" BPM":st.mode==="speak"?useSpeech.getState().rate.toFixed(2)+"×":"—",voice:body==="male"?l("男声","Male"):body==="female"?l("女声","Female"):l("童声","Child"),parts:[part("larynx",l("喉位变化","Larynx")),part("lipAp",l("唇开度","Lips")),part("velum",l("软腭开度","Velum"))]};
   };
-  const options={ratio,quality,title,subtitles:sub,watermark:mark,background,textEffect,info,captionPosition,english:en,stats};
+  const options={ratio,quality,title,subtitles:sub,watermark:mark,background,textEffect,info,captionMode,headScale,english:en,stats};
   const waitReady=async(c:Take)=>{let timeout:ReturnType<typeof setTimeout>|undefined;try{await Promise.race([c.ready,new Promise<never>((_,reject)=>{timeout=setTimeout(()=>reject(Error(l("录制编码器启动超时","Recorder startup timed out"))),8000);})]);}finally{clearTimeout(timeout);}};
   let c:Take|undefined;
   const attempt=async(q:VideoQuality,webm:boolean)=>{
@@ -225,10 +227,13 @@ export function Studio(){
  <label>{l("留白背景","Matte color")}<input disabled={active||busy} type="color" value={background} onChange={e=>setBackground(e.target.value)}/></label>
  <label><input disabled={active||busy} type="checkbox" checked={info} onChange={e=>setInfo(e.target.checked)}/>{l("声纹轨道 HUD（波形 / 音高轨迹 / 发声仪表）","Voice Trace HUD (waveform / pitch / articulation)")}</label>
  <label><input disabled={active||busy} type="checkbox" checked={sub} onChange={e=>setSub(e.target.checked)}/>{l("歌词/文字","Lyrics/text")}</label>
- {sub&&<label>{l("文字位置","Text placement")}<select disabled={active||busy} value={captionPosition} onChange={e=>setCaptionPosition(e.target.value as typeof captionPosition)}><option value="mouth">{l("原版嘴边飞字","Original mouth trail")}</option><option value="bottom">{l("底部稳定字幕","Stable bottom caption")}</option></select></label>}
+ {sub&&<label>{l("歌词样式","Lyrics style")}<select disabled={active||busy} value={captionMode} onChange={e=>setCaptionMode(e.target.value as typeof captionMode)}><option value="single">{l("单字 / 音节","Single syllable")}</option><option value="rolling">{l("滚动歌词（当前字放大）","Rolling · active word enlarged")}</option></select></label>}
+ <label>{l("人物大小","Character size")}<select disabled={active||busy} value={headScale} onChange={e=>setHeadScale(Number(e.target.value))}><option value={1}>100%</option><option value={.94}>94% {l("（推荐）","(recommended)")}</option><option value={.85}>85%</option><option value={.75}>75%</option></select></label>
+
  {sub&&<label>{l("文字特效","Text effect")}<select disabled={active||busy} value={textEffect} onChange={e=>setTextEffect(e.target.value as TextEffect)}><option value="classic">{l("经典文字","Classic text")}</option><option value="rainbow">{l("彩虹流光","Rainbow")}</option><option value="neon">{l("霓虹描边","Neon")}</option><option value="gold">{l("鎏金文字","Gold")}</option><option value="white">{l("电影白字","Cinema white")}</option></select></label>}
  <label><input disabled={active||busy} type="checkbox" checked={mark} onChange={e=>setMark(e.target.checked)}/>{l("华声标识","Brand")}</label>
  </div></details></div>}
+ {mode==="sing"&&imported&&<div className="hv-studio-settings hv-song-tempo"><h3>{l("演唱速度（不移调）","Song tempo (pitch unchanged)")}</h3><label>{l("速度","Tempo")}<select disabled={active||busy||trimming} value={tempo} onChange={e=>setTempo(Number(e.target.value))}>{[...new Set([1,.95,.9,.85,.8,.75,.65,.5,tempo])].sort((a,b)=>b-a).map(v=><option key={v} value={v}>{Math.round(v*100)}% · {(imported.bpm*v).toFixed(1)} BPM {v===.85?l("（清晰试唱）","(clear preview)"):""}</option>)}</select></label><small>{l("快速说唱吞音时，先试85%或80%。仅影响下次试听、录制和WAV，原作品不变。","Try 85% or 80% for fast rap. Applies to next preview, recording or WAV; score unchanged.")}</small></div>}
  <div className="hv-record-controls"><div className="hv-actions hv-record-main">{active?<button onClick={()=>void finish()}>{l("结束并保存","Finish & keep")} · {elapsed.toFixed(1)}s</button>:<><button disabled={busy||trimming||!(mode==="speak"||mode==="sing")} onClick={()=>void run(true)}>{mode==="sing"?imported?l("录制导入作品","Record imported work"):l("录制整曲","Record song"):l("录制全文","Record text")}</button><button disabled={busy||trimming} onClick={()=>void run(false)}>{l("手动开始录制","Start manual recording")}</button></>}</div>
  {!active&&<div className="hv-actions hv-record-secondary"><button disabled={busy||trimming||!(mode==="speak"||mode==="sing")} onClick={()=>void generate()}>{l("直接生成无损 WAV","Generate lossless WAV")}</button>{offline!==null&&<button onClick={cancelOffline}>{l("取消生成","Cancel render")} {offline}%</button>}</div>}
  <small>{l("仅录制合成声与人物，最长5分钟。录制请保持页面在前台。","Synthetic audio and character only, max 5 minutes. Keep the page visible.")}</small></div>

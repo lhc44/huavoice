@@ -166,7 +166,8 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
     let w = 0, h = 0, dpr = 1;
     const size=()=>{const b=wrap.getBoundingClientRect(),normal=Math.min(feedRef.current?.maxDpr??2,window.devicePixelRatio||1);return feedRef.current?{w:b.width,h:b.height,dpr:normal,clean:false}:captureSize(b.width,b.height,normal);};
     let refit=false,cleanSize=false;
-    const fit=()=>{const next=size();refit=(!!feedRef.current&&(next.w!==w||next.h!==h))||next.clean!==cleanSize;
+    let priorPose:{position:THREE.Vector3;target:THREE.Vector3}|null=null;
+    const fit=()=>{const next=size();if(next.clean&&!cleanSize){priorPose={position:camera.position.clone(),target:controls.target.clone()};}refit=refit||(!!feedRef.current&&(next.w!==w||next.h!==h))||next.clean!==cleanSize;
       w=next.w;h=next.h;dpr=next.dpr;cleanSize=next.clean;
       canvas.style.objectFit=cleanSize?"contain":"";
       canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));
@@ -226,7 +227,13 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
           posed = m;
         } else if (refit) {
           const p = r.poses(m);
-          moveTo(p.home, p.target, 0.4);
+          if(!feed&&cleanSize){
+            const direction=camera.position.clone().sub(controls.target).normalize();
+            if(direction.lengthSq()<.01)direction.copy(p.home).sub(p.target).normalize();
+            tween.on=false;controls.target.copy(p.target);camera.position.copy(p.target).addScaledVector(direction,p.home.distanceTo(p.target));
+          }else if(!feed&&priorPose){
+            tween.on=false;camera.position.copy(priorPose.position);controls.target.copy(priorPose.target);priorPose=null;
+          }else moveTo(p.home, p.target, 0.4);
         }
         refit = false;
         stepTween(dt);
@@ -252,7 +259,7 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
           const slots = slotsRef.current(m, a, f, formants, tele);
           drawReadouts(ctx, { w, h, compact: r.compact, slotX: w - Math.min(340, w * 0.42), slotY: h - Math.min(236, h * 0.3) }, formantsRef.current ? formants : [], info, slots);
         }
-        if(!recording.on||(recording.owner?.options.captionPosition!=="bottom"&&recording.owner?.options.subtitles!==false))overlayRef.current?.(ctx, r.faceView(m, f, a), m, f, a, { w, h, dt });
+        if(!recording.on||(!recording.owner?.options.stats&&recording.owner?.options.subtitles!==false))overlayRef.current?.(ctx, r.faceView(m, f, a), m, f, a, { w, h, dt });
         // the hearts start beside the crown on the side the face looks to, and drift that way
         crown = r.crown(m);
         pet.update(elapsed, [crown.x + r.facing * 7 * crown.cmPx, crown.y + 0.5 * crown.cmPx], crown.cmPx);

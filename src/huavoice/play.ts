@@ -14,7 +14,7 @@ function rememberProject(project:HVF,workId:string|null=null){useImportedSong.se
 /** Loading an imported work changes the editor, not the audio transport. */
 export function loadImportedProject(project:HVF,workId:string|null=null){
  stopImport();const s=useStore.getState();s.setMode(project.mode==="sing"?"sing":"speak");useSing.getState().setLang("zh");s.setBody(PRESETS[project.voice]);
- if(project.mode==="sing")useSing.getState().setLyrics(project.notes.filter(n=>n.midi!==0).map(n=>n.lyric==="~"?" - ":n.lyric).join(""));
+ if(project.mode==="sing"){useSing.getState().setTempo(1);useSing.getState().setLyrics(project.notes.filter(n=>n.midi!==0).map(n=>n.lyric==="~"?" - ":n.lyric).join(""));}
  else{s.setSource({f0:project.pitchHz??defaultF0(PRESETS[project.voice])});useSpeech.getState().edit({text:project.text,ipa:false,rate:project.rate});}
  rememberProject(project,workId);
 }
@@ -26,7 +26,9 @@ export async function playImportedSong(song:Song,hooks:TuneHooks={}){
   if(!hooks.onPrepared){store.setMode("sing"); useSing.getState().setLang("zh"); store.setBody(PRESETS[song.voice]);
   await store.start(); if(!useStore.getState().started)throw new Error("音频启动失败，请使用 HTTPS 或 localhost");}
   await zh.load(); if(g!==generation||(!hooks.onPrepared&&useStore.getState().mode!=="sing"))return false;
-  const {plan,source,events}=planImportedSong(song);
+  const bpm=song.bpm*useSing.getState().tempo;
+  if(song.notes.reduce((a,n)=>a+n.beats,0)*60/bpm>300)throw Error("当前速度下超过单次5分钟上限");
+  const {plan,source,events}=planImportedSong({...song,bpm});
   if(hooks.onPrepared){hooks.onPrepared(plan,source);return true;}
   const selected=useImportedSong.getState();
   rememberProject(song,selected.project===song?selected.workId:null);

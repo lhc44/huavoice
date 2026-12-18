@@ -1,3 +1,4 @@
+import {captionFrame,type CaptionFrame} from "../song/clipOverlay.ts";
 import {getSongProfile,prepareSong,type SongProfile} from "../huavoice/songProfiles.ts";
 import type {VoiceSource} from "../wasm/types.ts";
 /**
@@ -230,6 +231,18 @@ export function sungNow(): { key: unknown; text: string } | null {
     return k < 0 ? null : { key: `${d.id}:${d.parent[k]}`, text: d.shown[k] };
   }
   return sounding ? { key: sounding, text: written(sounding.syl) } : null;
+}
+
+/** Caption neighbours use the scheduled score, not guessed text fragments. */
+export function sungCaptionNow():CaptionFrame|null{
+ const d=demoRun;
+ if(!d){const word=sungNow();return word?captionFrame([word.text],0,word.key,1):null;}
+ if(d.offset===null)return null;
+ const t=now()-d.offset,k=d.times.findIndex(([a,b])=>t>=a&&t<b);if(k<0)return null;
+ const parent=d.parent[k],parents=d.parent.filter((v,i)=>i===0||v!==d.parent[i-1]),i=parents.indexOf(parent);
+ if(i<0)return null;
+ const end=d.times[d.parent.lastIndexOf(parent)][1],start=d.times[parent][0];
+ return captionFrame(parents.map(j=>d.shown[j].replace(/-$/,"")),i,`${d.id}:${parent}`,(t-start)/Math.max(.001,end-start));
 }
 
 /** Live score note, from the same engine clock that drives the lyric. */
