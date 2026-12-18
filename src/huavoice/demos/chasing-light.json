@@ -1,0 +1,573 @@
+{
+  "version": "1.0",
+  "mode": "sing",
+  "language": "zh-CN",
+  "voice": "female",
+  "title": "追着光（原创流行示范）",
+  "bpm": 96,
+  "notes": [
+    {
+      "midi": 0,
+      "beats": 0.5,
+      "lyric": ""
+    },
+    {
+      "midi": 60,
+      "beats": 0.5,
+      "lyric": "晚"
+    },
+    {
+      "midi": 62,
+      "beats": 0.5,
+      "lyric": "风",
+      "pinyin": "feng1"
+    },
+    {
+      "midi": 64,
+      "beats": 0.5,
+      "lyric": "吹"
+    },
+    {
+      "midi": 64,
+      "beats": 1,
+      "lyric": "过",
+      "pinyin": "guo4"
+    },
+    {
+      "midi": 62,
+      "beats": 1,
+      "lyric": "旧"
+    },
+    {
+      "midi": 60,
+      "beats": 1,
+      "lyric": "街"
+    },
+    {
+      "midi": 62,
+      "beats": 2,
+      "lyric": "灯"
+    },
+    {
+      "midi": 0,
+      "beats": 1,
+      "lyric": ""
+    },
+    {
+      "midi": 0,
+      "beats": 0.5,
+      "lyric": ""
+    },
+    {
+      "midi": 60,
+      "beats": 0.5,
+      "lyric": "你"
+    },
+    {
+      "midi": 62,
+      "beats": 0.5,
+      "lyric": "说",
+      "pinyin": "shuo1"
+    },
+    {
+      "midi": 64,
+      "beats": 0.5,
+      "lyric": "远"
+    },
+    {
+      "midi": 67,
+      "beats": 1,
+      "lyric": "方"
+    },
+    {
+      "midi": 64,
+      "beats": 1,
+      "lyric": "有"
+    },
+    {
+      "midi": 62,
+      "beats": 1,
+      "lyric": "回"
+    },
+    {
+      "midi": 64,
+      "beats": 2,
+      "lyric": "声"
+    },
+    {
+      "midi": 0,
+      "beats": 1,
+      "lyric": ""
+    },
+    {
+      "midi": 0,
+      "beats": 0.5,
+      "lyric": ""
+    },
+    {
+      "midi": 64,
+      "beats": 0.5,
+      "lyric": "我"
+    },
+    {
+      "midi": 64,
+      "beats": 0.5,
+      "lyric": "把"
+    },
+    {
+      "midi": 65,
+      "beats": 0.5,
+      "lyric": "沉"
+    },
+    {
+      "midi": 67,
+      "beats": 1,
+      "lyric": "默"
+    },
+    {
+      "midi": 65,
+      "beats": 1,
+      "lyric": "写"
+    },
+    {
+      "midi": 64,
+      "beats": 1,
+      "lyric": "成"
+    },
+    {
+      "midi": 62,
+      "beats": 1.5,
+      "lyric": "歌"
+    },
+    {
+      "midi": 60,
+      "beats": 0.5,
+      "lyric": "~"
+    },
+    {
+      "midi": 0,
+      "beats": 1,
+      "lyric": ""
+    },
+    {
+      "midi": 0,
+      "beats": 0.5,
+      "lyric": ""
+    },
+    {
+      "midi": 62,
+      "beats": 0.5,
+      "lyric": "等"
+    },
+    {
+      "midi": 64,
+      "beats": 0.5,
+      "lyric": "到"
+    },
+    {
+      "midi": 65,
+      "beats": 0.5,
+      "lyric": "天"
+    },
+    {
+      "midi": 67,
+      "beats": 1,
+      "lyric": "亮"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "再"
+    },
+    {
+      "midi": 67,
+      "beats": 1,
+      "lyric": "启"
+    },
+    {
+      "midi": 65,
+      "beats": 1.5,
+      "lyric": "程"
+    },
+    {
+      "midi": 64,
+      "beats": 0.5,
+      "lyric": "~"
+    },
+    {
+      "midi": 0,
+      "beats": 1,
+      "lyric": ""
+    },
+    {
+      "midi": 64,
+      "beats": 0.5,
+      "lyric": "就"
+    },
+    {
+      "midi": 65,
+      "beats": 0.5,
+      "lyric": "算"
+    },
+    {
+      "midi": 67,
+      "beats": 1,
+      "lyric": "雨"
+    },
+    {
+      "midi": 67,
+      "beats": 1,
+      "lyric": "落"
+    },
+    {
+      "midi": 69,
+      "beats": 0.5,
+      "lyric": "满"
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "整"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "座"
+    },
+    {
+      "midi": 71,
+      "beats": 2,
+      "lyric": "城"
+    },
+    {
+      "midi": 0,
+      "beats": 1,
+      "lyric": ""
+    },
+    {
+      "midi": 65,
+      "beats": 0.5,
+      "lyric": "心"
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "里"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "还",
+      "pinyin": "hai2"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "有"
+    },
+    {
+      "midi": 71,
+      "beats": 0.5,
+      "lyric": "一",
+      "pinyin": "yi1"
+    },
+    {
+      "midi": 72,
+      "beats": 0.5,
+      "lyric": "束"
+    },
+    {
+      "midi": 71,
+      "beats": 2,
+      "lyric": "光"
+    },
+    {
+      "midi": 67,
+      "beats": 1,
+      "lyric": "~"
+    },
+    {
+      "midi": 0,
+      "beats": 1,
+      "lyric": ""
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "让"
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "我"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "追"
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "着",
+      "pinyin": "zhe5"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "光"
+    },
+    {
+      "midi": 72,
+      "beats": 1,
+      "lyric": "去"
+    },
+    {
+      "midi": 71,
+      "beats": 0.5,
+      "lyric": "远"
+    },
+    {
+      "midi": 69,
+      "beats": 2,
+      "lyric": "方"
+    },
+    {
+      "midi": 0,
+      "beats": 1,
+      "lyric": ""
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "穿"
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "过",
+      "pinyin": "guo4"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "人"
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "海"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "越"
+    },
+    {
+      "midi": 72,
+      "beats": 1,
+      "lyric": "过",
+      "pinyin": "guo4"
+    },
+    {
+      "midi": 74,
+      "beats": 0.5,
+      "lyric": "风",
+      "pinyin": "feng1"
+    },
+    {
+      "midi": 72,
+      "beats": 2,
+      "lyric": "浪"
+    },
+    {
+      "midi": 0,
+      "beats": 1,
+      "lyric": ""
+    },
+    {
+      "midi": 72,
+      "beats": 0.5,
+      "lyric": "就"
+    },
+    {
+      "midi": 72,
+      "beats": 0.5,
+      "lyric": "算"
+    },
+    {
+      "midi": 71,
+      "beats": 1,
+      "lyric": "世"
+    },
+    {
+      "midi": 69,
+      "beats": 0.5,
+      "lyric": "界"
+    },
+    {
+      "midi": 67,
+      "beats": 1,
+      "lyric": "忘"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "了",
+      "pinyin": "le5"
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "方"
+    },
+    {
+      "midi": 65,
+      "beats": 2,
+      "lyric": "向"
+    },
+    {
+      "midi": 0,
+      "beats": 1,
+      "lyric": ""
+    },
+    {
+      "midi": 64,
+      "beats": 0.5,
+      "lyric": "我"
+    },
+    {
+      "midi": 65,
+      "beats": 0.5,
+      "lyric": "也"
+    },
+    {
+      "midi": 67,
+      "beats": 1,
+      "lyric": "会",
+      "pinyin": "hui4"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "在"
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "你"
+    },
+    {
+      "midi": 65,
+      "beats": 0.5,
+      "lyric": "身"
+    },
+    {
+      "midi": 64,
+      "beats": 1.5,
+      "lyric": "旁"
+    },
+    {
+      "midi": 62,
+      "beats": 0.5,
+      "lyric": "~"
+    },
+    {
+      "midi": 0,
+      "beats": 2,
+      "lyric": ""
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "让"
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "每"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "颗"
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "心"
+    },
+    {
+      "midi": 69,
+      "beats": 1,
+      "lyric": "都",
+      "pinyin": "dou1"
+    },
+    {
+      "midi": 72,
+      "beats": 1,
+      "lyric": "能"
+    },
+    {
+      "midi": 71,
+      "beats": 0.5,
+      "lyric": "发"
+    },
+    {
+      "midi": 69,
+      "beats": 2,
+      "lyric": "光"
+    },
+    {
+      "midi": 0,
+      "beats": 1,
+      "lyric": ""
+    },
+    {
+      "midi": 67,
+      "beats": 0.5,
+      "lyric": "明"
+    },
+    {
+      "midi": 69,
+      "beats": 0.5,
+      "lyric": "天"
+    },
+    {
+      "midi": 67,
+      "beats": 1,
+      "lyric": "我"
+    },
+    {
+      "midi": 65,
+      "beats": 0.5,
+      "lyric": "们"
+    },
+    {
+      "midi": 64,
+      "beats": 1,
+      "lyric": "一",
+      "pinyin": "yi1"
+    },
+    {
+      "midi": 62,
+      "beats": 0.5,
+      "lyric": "起"
+    },
+    {
+      "midi": 64,
+      "beats": 1,
+      "lyric": "歌"
+    },
+    {
+      "midi": 60,
+      "beats": 2,
+      "lyric": "唱"
+    },
+    {
+      "midi": 0,
+      "beats": 1,
+      "lyric": ""
+    }
+  ]
+}

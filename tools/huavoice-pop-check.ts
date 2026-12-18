@@ -1,0 +1,24 @@
+import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
+import {gunzipSync} from "node:zlib";
+import {initChimera,call,chimeraModule} from "../src/wasm/chimera.ts";
+import {validateHVF} from "../src/huavoice/hvf.mjs";
+import {renderWav} from "../src/huavoice/offlineRender.ts";
+import demo from "../src/huavoice/demos/chasing-light.json";
+await initChimera(readFileSync("src/wasm/chimera.wasm"));
+call("zhLoad",{text:gunzipSync(readFileSync("public/data/mandarin.txt.gz")).toString()});
+const {planImportedSong}=await import("../src/huavoice/importPlan.ts");
+const {NEUTRAL,DEFAULT_SOURCE}=await import("../src/wasm/engine.ts");
+const song=validateHVF(demo);
+if(song.mode!=="sing")throw Error("Not a song");
+const {plan,events,source}=planImportedSong(song,"v9");
+const scoreSeconds=song.notes.reduce((sum,n)=>sum+n.beats,0)*60/song.bpm;
+if(plan.gestures.length>4000||plan.segments.some(s=>s.kind==="?"||!Number.isFinite(s.t0)||s.t1<=s.t0)||plan.gestures.some(g=>Object.values(g.targets).some(v=>!Number.isFinite(v))))throw Error("Invalid gesture plan");
+if(events.length!==song.notes.filter(n=>n.midi).length||Math.abs(plan.end-scoreSeconds-.35)>1e-5)throw Error("Score duration mismatch");
+console.log(JSON.stringify({notes:song.notes.length,voiced:events.length,scoreSeconds,planEnd:plan.end,gestures:plan.gestures.length,range:[Math.min(...events.map(n=>n.midi)),Math.max(...events.map(n=>n.midi))],melismas:song.notes.filter(n=>n.lyric==="~").length}));
+if(process.argv[2]==="plan")process.exit(0);
+const fs=32000,dir="out/calibration/pop-demo";mkdirSync(dir,{recursive:true});
+const pcm=renderWav({module:chimeraModule(),plan,body:{female:1,child:0},source:{...DEFAULT_SOURCE,f0:205,...source},artic:{...NEUTRAL},tipFree:true,volume:.8,vibrato:0,sampleRate:fs},p=>{if(p===25||p===50||p===75||p===100)console.log("render",p+"%");});
+const a=new Int16Array(pcm,44);let peak=0,sum=0;for(const n of a){const x=n/32768;peak=Math.max(peak,Math.abs(x));sum+=x*x;}
+if(peak<.01||Math.sqrt(sum/a.length)<.001)throw Error("Silent render");
+writeFileSync(dir+"/chasing-light.wav",new Uint8Array(pcm));
+console.log(JSON.stringify({seconds:a.length/fs,peak,rms:Math.sqrt(sum/a.length),file:dir+"/chasing-light.wav"}));
