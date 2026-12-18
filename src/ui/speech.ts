@@ -1,3 +1,4 @@
+import {mandarinProsody,getMandarinProfile,type MandarinProfile} from "../huavoice/prosody.ts";
 /**
  * Main-thread speech planning: text/IPA → phrases → gestural plan → worklet. In the plugin Rust plans
  * and plays, and this follows what it says (docs/plugin.md, "Speak").
@@ -89,7 +90,7 @@ export function transcribe(phrases: { segments: Segment[]; intonation?: string }
   return phrases.map((p) => p.segments.map((s) => (s.stress === 1 ? "ˈ" : s.stress === 2 ? "ˌ" : "") + s.ipa + (s.wordEnd ? " " : "")).join("").trim() + (p.intonation === "question" ? "?" : "")).join(" | ");
 }
 
-export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang; tones?: number[] }): SpokenPlan {
+export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang; tones?: number[]; mandarinVowels?: boolean }): SpokenPlan {
   const plan = planPhrases(phrases, { ...o, t0: 0 });
   if (o.tones) applyMandarinTones(plan, wordSpans(phrases, plan), o.tones, o.f0);
   const id = engine.schedule({ gestures: plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: plan.segments, end: plan.end });
@@ -103,7 +104,7 @@ export function speakPhrases(phrases: { segments: Segment[]; intonation?: "state
  * resolves. Says nothing (null) if stopped meanwhile (the tab or the body changing) or asked to say
  * something else; a rebuild of the audio done meanwhile doesn't stop it.
  */
-export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; dialect?: DialectPreset; body: BodyMix; rate: number; f0: number }, ready?: () => Promise<void>): Promise<SpokenPlan | null> {
+export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; dialect?: DialectPreset; body: BodyMix; rate: number; f0: number; profile?: MandarinProfile }, ready?: () => Promise<void>): Promise<SpokenPlan | null> {
   const token = ++speakToken;
   await ready?.();
   if (token !== speakToken || !text.trim()) return null;
@@ -117,7 +118,8 @@ export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; di
     phrases = readSpeech(text,lang,o.dialect);
   }
   if (!phrases.length) return null;
-  return speakPhrases(phrases,{...o,lang,englishSpeech:o.ipa || (!mandarin && lang === "en")});
+  const profile=o.profile??getMandarinProfile();
+  return speakPhrases(mandarin?mandarinProsody(phrases,profile):phrases,{...o,lang,mandarinVowels:mandarin&&profile==="v4",englishSpeech:o.ipa || (!mandarin && lang === "en")});
 }
 
 /** The player stops speech (Stop, the tab, the body): what is being said, and text still waiting. */

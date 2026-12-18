@@ -70,6 +70,26 @@ pub fn vowel_table() -> &'static VowelTable {
     T.get_or_init(|| serde_json::from_str(include_str!("vowelTargets.generated.json")).expect("vowelTargets.generated.json"))
 }
 
+/// HuaVoice V4: distinct Mandarin monophthong postures fitted to published native-speaker
+/// formants. Keep the upstream table intact for V2/V3, other languages and sung lyrics.
+pub fn mandarin_vowel_table() -> &'static VowelTable {
+    static T: OnceLock<VowelTable> = OnceLock::new();
+    T.get_or_init(|| serde_json::from_str(include_str!("mandarinTargets.generated.json")).expect("Mandarin V4 table"))
+}
+fn mandarin_vowel_artic(ipa: &str, body: BodyMix) -> Option<ArticPatch> {
+    let table = mandarin_vowel_table();
+    let mut parts = [(0.0, ArticPatch::default()); 3];
+    for (i, (b, w)) in body.weights().iter().enumerate() {
+        if *w > 0.0 {
+            let v = table.get(b.as_str())?.get(ipa)?;
+            let mut patch = ArticPatch::default();
+            for k in VOWEL_KEYS { if let Some(x) = v.artic.get(k) { patch.set(k, x); } }
+            parts[i] = (*w, patch);
+        }
+    }
+    Some(ArticPatch::blend(&parts))
+}
+
 /// Diphthongs and r-coloured vowels expand to vowel sequences. American /eɪ oʊ/ glide toward
 /// [i u] (Hillenbrand et al. 1995: /e/ F2 rises ~150 Hz, /o/ F1 falls with F2 steady); with
 /// [ɪ ʊ] as targets they barely moved (/e/ and /ɪ/ share F2) and sounded like the steady
@@ -269,6 +289,9 @@ pub struct PlanOptions {
     /// English speech or plain IPA Speak input: contextual aspiration and weak-vowel timing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub english_speech: bool,
+    /// V4 Mandarin-only open monophthong targets.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mandarin_vowels: bool,
 }
 
 /// JS truthiness of an optional number (`if (s.f0)`: 0 and NaN are false).
@@ -490,7 +513,9 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         }
     }
     for s in segs.iter_mut() {
-        let v = vowel_artic(s.ipa, body);
+        let v = if o.mandarin_vowels && s.pitch.is_some() && s.word_end && !s.glide_from {
+            mandarin_vowel_artic(s.ipa, body).or_else(|| vowel_artic(s.ipa, body))
+        } else { vowel_artic(s.ipa, body) };
         if v.is_some() {
             s.vowel = v;
         } else {

@@ -57,7 +57,7 @@ function TopBar() {
   return (
     <header className="topbar">
       <div className="brand">
-        <span className="wordmark">华声 HuaVoice</span>
+        <span className="wordmark">华声 HuaVoice V4</span>
         <span className="tagline">{t("Chinese physical voice laboratory")}</span>
       </div>
       <Segmented<Mode>

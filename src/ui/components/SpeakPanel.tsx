@@ -1,3 +1,4 @@
+import {getMandarinProfile,setMandarinProfile,type MandarinProfile} from "../../huavoice/prosody.ts";
 import {useT} from "../../huavoice/i18n.ts";
 import { useEffect, useMemo, useState } from "react";
 import { skippedLines } from "../skipped.ts";
@@ -162,6 +163,7 @@ function Lines() {
 
 export function SpeakRight() {
   const t=useT();
+  const [profile,setProfile]=useState<MandarinProfile>(getMandarinProfile);
   const body = useStore((s) => s.body);
   const f0 = useStore((s) => s.source.f0);
   const start = useStore((s) => s.start);
@@ -239,6 +241,11 @@ export function SpeakRight() {
         </div>
         {/* the plugin reads Latin script as English (other scripts by their own front ends) */}
         {!inPlugin && <LangPick value={lang} onChange={pickLang} off={ipa} dialect={dialect} onDialectChange={pickDialect} />}
+        {!inPlugin && lang==="zh" && !ipa && <Menu label="Mandarin profile" value={profile} options={[
+          {value:"v4",label:"V4 · "+t("Calibrated vowels")},
+          {value:"v3",label:"V3 · "+t("Prosody")},
+          {value:"v2",label:"V2 · "+t("Baseline")}
+        ]} onChange={(v:MandarinProfile)=>{stopSpeaking();setProfile(v);setMandarinProfile(v);}}/>}
         <Chip on={ipa} onClick={() => setIpa(!ipa)}>
           Text is IPA
         </Chip>

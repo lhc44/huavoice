@@ -2,7 +2,7 @@
 基于 [CHIMERA](https://github.com/jamesondh/chimera-vocal-synth) 的中文物理人声合成器。无需音频样本、神经语音模型或 GPU，复用 Rust/WASM 声道引擎。
 
 ## 开发状态
-V2：集成上游普通话语音及声学改进、独立普通话入口、主要控件中英文切换、发音实验室和精简 AI 导入。
+V4 实验预览：保留 V2 基准，新增 V3 普通话韵律、V4 专属元音声道标定。朗读默认 V4，可在普通话模型下拉菜单或实验室切换比较。
 - 人类模式入口、中文主导航、AI 快速导入（HVF JSON 校验、文件打开、提示词、演唱调度）。
 - 原始普通话歌词、拼音和词典保留；普通话朗读使用上游 PR #226 的音素时长、声调及混合文本路由；#221 和 #233 调整舌面音和翘舌音。仍需母语者试听，不保证真人级自然度。
 - 动物入口已隐藏，底层动物代码和插件保留以免破坏 ABI。
@@ -29,4 +29,7 @@ bun run dev
 保留原 MIT LICENSE 及第三方词典、字体、模型许可证。本项目独立开发，不代表上游作者。原 CI 模板放在 docs/upstream-ci，未启用上游发布流程。
 
 ## 上游贡献
-感谢 eust-w 的 [#226](https://github.com/jamesondh/chimera-vocal-synth/pull/226)、[#221](https://github.com/jamesondh/chimera-vocal-synth/pull/221)、[#233](https://github.com/jamesondh/chimera-vocal-synth/pull/233)。仅移植 Web 引擎相关补丁；原 PR 的 CLI 改动与 golden 快照未整合。发音实验室旧版对照只切换声调算法，底层声道仍为新版。
+感谢 eust-w 的 [#226](https://github.com/jamesondh/chimera-vocal-synth/pull/226)、[#221](https://github.com/jamesondh/chimera-vocal-synth/pull/221)、[#233](https://github.com/jamesondh/chimera-vocal-synth/pull/233)。仅移植 Web 引擎相关补丁；原 PR 的 CLI 改动与 golden 快照未整合。发音实验室可切换 V2 / V3 / V4。V3 修改韵律，V4 叠加四个普通话开音节单元音的独立声道目标；其他语言、演唱仍走既有引擎。
+
+## V3 / V4 声学研发
+详见 [普通话声学标定与复现实验](docs/mandarin-calibration.md)。
