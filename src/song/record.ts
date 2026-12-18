@@ -1,3 +1,4 @@
+import {clipLayout,drawClipOverlay,type ClipStats} from "./clipOverlay.ts";
 /**
  * A video of the head singing: the face screen's canvas copied each frame into a 9:16 frame (black
  * above and below, which the vector look already is) with the wordmark at the foot, and the voice
@@ -7,11 +8,15 @@
  */
 
 export type TextEffect="classic"|"rainbow"|"neon"|"gold"|"white";
-export interface ClipOptions {ratio?:"9:16"|"16:9"|"1:1";title?:string;watermark?:boolean;background?:string;subtitles?:boolean;textEffect?:TextEffect}
-export const dimensions=(ratio:ClipOptions["ratio"])=>ratio==="16:9"?[1280,720]:ratio==="1:1"?[900,900]:[720,1280];
+export type VideoQuality="720p"|"1080p";
+export interface ClipOptions {captionPosition?:"mouth"|"bottom";info?:boolean;english?:boolean;stats?:()=>ClipStats;quality?:VideoQuality;ratio?:"9:16"|"16:9"|"1:1";title?:string;watermark?:boolean;background?:string;subtitles?:boolean;textEffect?:TextEffect}
+export const dimensions=(ratio:ClipOptions["ratio"],quality:VideoQuality="720p")=>quality==="1080p"?(ratio==="16:9"?[1920,1080]:ratio==="1:1"?[1080,1080]:[1080,1920]):(ratio==="16:9"?[1280,720]:ratio==="1:1"?[900,900]:[720,1280]);
+export const videoBitrate=(quality:VideoQuality="720p")=>quality==="1080p"?8_000_000:5_000_000;
+
 /** the band at the foot that holds the wordmark */
-const FOOT = 150;
-const TYPES = ["video/mp4;codecs=avc1.42001f,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+const FOOT = 76;
+export const clipFooter=(o:ClipOptions,w:number,h:number)=>o.watermark===false&&!o.title?0:Math.min(FOOT*Math.min(w,h)/720,h*.14);
+const TYPES = ["video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp8,opus","video/webm;codecs=vp9,opus","video/webm"];
 
 function pickType(): string | null {
   if (typeof MediaRecorder === "undefined" || typeof HTMLCanvasElement === "undefined" || !("captureStream" in HTMLCanvasElement.prototype)) return null;
@@ -29,6 +34,19 @@ export const recording = {
   },
 };
 
+/** One shared renderer, reframed to the actual video head area while recording.
+ * Its logical layout is identical on desktop and mobile; physical resolution follows export.
+ * The screen preview uses object-fit:contain, so no stretching is introduced. */
+export function captureSize(width:number,height:number,normal:number){
+ const o=recording.owner?.options;
+ if(!o||!o.stats)return {w:width,h:height,dpr:normal,clean:false};
+ const [w,h]=dimensions(o.ratio,o.quality),u=Math.min(w,h)/720;
+ const box=clipLayout(w,h,o.info===true,o.subtitles!==false&&o.captionPosition==="bottom",clipFooter(o,w,h)).head;
+ return {w:box.w/u,h:box.h/u,dpr:u,clean:true};
+}
+export function captureDpr(width:number,height:number,normal:number):number{
+ return captureSize(width,height,normal).dpr;
+}
 /** whether this browser can record a clip at all */
 export const canRecord = (): boolean => pickType() !== null;
 
@@ -47,61 +65,79 @@ export class Clip {
   private startFailed!:(e:Error)=>void;
   /** the recorder reported an error: what it holds isn't a whole clip */
   private failed = false;
+  private cleanSource:HTMLCanvasElement|null=null;
+  /** Called only after the shared renderer finished a complete clean frame. */
+  markSourceFrame(canvas:HTMLCanvasElement){this.cleanSource=canvas;}
+
 
   /**
    * Starts recording `source()`, read every frame (the face's canvas changes when 2D/3D is
    * toggled); throws (having let go of everything it took) if the browser can't.
    */
-  constructor(source: () => HTMLCanvasElement | null, audio: MediaStream, readonly options:ClipOptions={}) {
+  constructor(source: () => HTMLCanvasElement | null, audio: MediaStream, readonly options:ClipOptions={}, preferWebM=false) {
     this.type = pickType()!;
     this.ready=new Promise((resolve,reject)=>{this.started=resolve;this.startFailed=reject;});
     void this.ready.catch(()=>{});
     recording.owner = this;
     try {
-      this.begin(source, audio);
+      this.begin(source, audio,preferWebM);
     } catch (e) {
       this.release();
       throw e;
     }
   }
 
-  private begin(source: () => HTMLCanvasElement | null, audio: MediaStream): void {
-    const [W,H]=dimensions(this.options.ratio);
-    const footer=this.options.watermark===false&&!this.options.title?0:Math.min(FOOT,H*.16);
+  private begin(source: () => HTMLCanvasElement | null, audio: MediaStream,preferWebM:boolean): void {
+    const [W,H]=dimensions(this.options.ratio,this.options.quality);
+    const scale=this.options.quality==="1080p"?1.5:1;
+    const footer=clipFooter(this.options,W,H);
+    const layout=clipLayout(W,H,this.options.info===true,this.options.subtitles!==false&&this.options.captionPosition==="bottom"&&!!this.options.stats,footer);
     this.frame.width = W;
     this.frame.height = H;
     const ctx = this.frame.getContext("2d")!;
-    const draw = () => {
+    let lastDraw=-Infinity,lastWord="",lastWordAt=-Infinity;const origin=performance.now();
+    const draw = (now=performance.now()) => {
+      if(now-lastDraw<30){this.raf=requestAnimationFrame(draw);return;}lastDraw=now;
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1;
       ctx.fillStyle = this.options.background??"#000";
       ctx.fillRect(0, 0, W, H);
       const src = source();
       const sw = src?.width ?? 0, sh = src?.height ?? 0;
-      if (src && sw > 0 && sh > 0) {
-        const k = Math.min(W / sw, (H - footer) / sh);
-        ctx.drawImage(src, (W - sw * k) / 2, (H - footer - sh * k) / 2, sw * k, sh * k);
+      if (src && sw > 0 && sh > 0 && (!this.options.stats||this.cleanSource===src)) {
+        const area=layout.head,k=Math.min(area.w/sw,area.h/sh);
+        ctx.drawImage(src,area.x+(area.w-sw*k)/2,area.y+(area.h-sh*k)/2,sw*k,sh*k);
       }
-      if(footer){ctx.fillStyle="#edf6ff";ctx.font="500 26px system-ui, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(this.options.title||"华声 HuaVoice",W/2,H-footer*(this.options.title&&this.options.watermark!==false?.63:.5),W*.92);
-      if(this.options.watermark!==false&&this.options.title){ctx.font="16px system-ui, sans-serif";ctx.fillText("HuaVoice · Mandarin 1.0",W/2,H-footer*.27);}}
+      const stats=this.options.stats?.();if(stats?.word){lastWord=stats.word;lastWordAt=now;}else if(now-lastWordAt>850)lastWord="";
+      drawClipOverlay(ctx,W,H,layout,stats,lastWord,this.options.info===true,this.options.subtitles!==false&&this.options.captionPosition==="bottom"&&!!this.options.stats,this.options.textEffect??"classic",(now-origin)/1000,footer,!!this.options.english);
+      if(footer){ctx.fillStyle="#edf6ff";ctx.font=`500 ${26*scale}px system-ui, sans-serif`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(this.options.title||"华声 HuaVoice",W/2,H-footer*(this.options.title&&this.options.watermark!==false?.63:.5),W*.92);
+      if(this.options.watermark!==false&&this.options.title){ctx.font=`${16*scale}px system-ui, sans-serif`;ctx.fillText("HuaVoice · Mandarin 1.0",W/2,H-footer*.27);}}
+      (this.video[0] as CanvasCaptureMediaStreamTrack|undefined)?.requestFrame?.();
       this.raf = requestAnimationFrame(draw);
     };
     draw();
     this.video = this.frame.captureStream(30).getVideoTracks();
-    this.rec = new MediaRecorder(new MediaStream([...this.video, ...audio.getAudioTracks()]), { mimeType: this.type, videoBitsPerSecond: 5_000_000 });
-    this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
-    // a recorder can also stop by itself (an encoder or resource failure): it lets go of the
-    // capture and shows the measurements again then, not when the song ends
-    this.rec.onstart=()=>this.started();
-    this.rec.onerror = () => {this.failed = true;this.startFailed(Error("视频编码器启动或录制失败"));};
-    this.ended = new Promise((resolve) => {
-      this.rec.onstop = () => {
-        this.startFailed(Error("视频录制已停止"));
-        this.release();
-        resolve();
-      };
-    });
-    this.rec.start(500);
+    (this.video[0] as CanvasCaptureMediaStreamTrack|undefined)?.requestFrame?.();
+    const stream=new MediaStream([...this.video,...audio.getAudioTracks()]);
+    // A browser's advertised codec support is not a guarantee that the encoder
+    // will accept a particular resolution/track combination. Try each candidate.
+    const order=preferWebM?[...TYPES.filter(t=>t.includes("webm")),...TYPES.filter(t=>t.includes("mp4"))]:TYPES;
+    let failure:unknown;
+    for(const type of order){
+      if(!MediaRecorder.isTypeSupported(type))continue;
+      try{
+        const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:videoBitrate(this.options.quality),audioBitsPerSecond:128_000});
+        this.rec=rec;this.type=type;
+        rec.ondataavailable=e=>{if(e.data.size)this.chunks.push(e.data);};
+        rec.onstart=()=>this.started();
+        rec.onerror=()=>{this.failed=true;this.startFailed(Error("视频编码器启动或录制失败"));};
+        this.ended=new Promise(resolve=>{rec.onstop=()=>{this.startFailed(Error("视频录制已停止"));this.release();resolve();};});
+        rec.start(500);
+        return;
+      }catch(e){failure=e;}
+    }
+    throw Error("没有可用的视频编码器："+String(failure??"不支持录制"));
+
   }
 
   get stopped(){return this.rec.state==="inactive";}
@@ -109,8 +145,7 @@ export class Clip {
   /** Finish: the clip as a file named `name` (the extension is added); rejects if the recorder failed. */
   async stop(name: string): Promise<File> {
     cancelAnimationFrame(this.raf);
-    // the face screens show their measurements again now, not when the browser hands the file over
-    if (recording.owner === this) recording.owner = null;
+    // Freeze the composed frame and keep the clean renderer until the encoder stops.
     if (this.rec.state !== "inactive") this.rec.stop();
     let timer:ReturnType<typeof setTimeout>|undefined;
     try{await Promise.race([this.ended,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error("Video recorder did not finalize")),12000);})]);}finally{clearTimeout(timer);this.release();}
@@ -121,7 +156,7 @@ export class Clip {
 
   /** Throw it away. */
   cancel(): void {
-    if (this.rec.state !== "inactive") this.rec.stop();
+    try{if(this.rec&&this.rec.state!=="inactive")this.rec.stop();}catch{}
     this.release();
   }
 

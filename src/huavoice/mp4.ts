@@ -4,7 +4,7 @@ import {ALL_FORMATS,BlobSource,BufferTarget,Conversion,Input,Mp4OutputFormat,Out
 export async function standardMP4(file:File,range?:[number,number],signal?:AbortSignal,progress?:(v:number)=>void):Promise<{file:File;duration:number}>{
  const input=new Input({source:new BlobSource(file),formats:ALL_FORMATS});
  let conversion:Conversion|undefined;
- const cancel=()=>{void conversion?.cancel();};
+ const cancel=()=>{void conversion?.cancel().catch(()=>{});};
  signal?.addEventListener("abort",cancel,{once:true});
  try{
   if(signal?.aborted)throw Error("Cancelled");

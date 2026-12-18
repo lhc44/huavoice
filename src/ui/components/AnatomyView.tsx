@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { recording } from "../../song/record.ts";
+import { recording,captureSize } from "../../song/record.ts";
 import { AnatomyRenderer, type FaceView, type HandleId, type Slot } from "../render/anatomy.ts";
 import { Glow } from "../render/vector.ts";
 import { engine } from "../../audio/AudioEngine.ts";
@@ -88,14 +88,11 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
     const glow = new Glow();
     rendererRef.current = r;
     let w = 0, h = 0, dpr = 1;
-    const fit = () => {
-      const b = wrap.getBoundingClientRect();
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      w = b.width;
-      h = b.height;
-      canvas.width = Math.max(1, Math.round(w * dpr));
-      canvas.height = Math.max(1, Math.round(h * dpr));
-      r.resize(w, h);
+    const size=()=>{const b=wrap.getBoundingClientRect();return captureSize(b.width,b.height,Math.min(2,window.devicePixelRatio||1));};
+    let cleanSize=false;
+    const fit=()=>{const next=size();w=next.w;h=next.h;dpr=next.dpr;cleanSize=next.clean;
+      canvas.style.objectFit=cleanSize?"contain":"";
+      canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));r.resize(w,h,cleanSize);
     };
     const ro = new ResizeObserver(fit);
     ro.observe(wrap);
@@ -104,11 +101,12 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
     let fTick = 0;
     let formants: number[] = [];
     const loop = (now: number) => {
+      if(recording.on&&now-last<30){raf=requestAnimationFrame(loop);return;}
       const dt = Math.min(0.05, (now - last) / 1000);
       // the face's expression keeps real time (a held note lasts as long at a low frame rate)
       const elapsed = Math.min(0.5, (now - last) / 1000);
       last = now;
-      if (Math.min(2, window.devicePixelRatio || 1) !== dpr) fit();
+      const next=size();if(next.dpr!==dpr||next.w!==w||next.h!==h||next.clean!==cleanSize)fit();
       const st = useStore.getState();
       const tele = engine.latest && sameBody(engine.latest.body, st.body) ? engine.latest : null;
       const a = tele ? VoiceModel.articFromArray(tele.t.artic) : st.artic;
@@ -116,10 +114,9 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
       const m = model.current;
       if (m && w > 0 && h > 0) {
         const f = m.frame(a);
-        if (++fTick % 4 === 0 || formants.length === 0) formants = m.transfer(a).formants;
-        const info = infoRef.current(m, f, tele);
-        // recording a clip: the head without the measurements
         const clean = recording.on;
+        if (!clean && (++fTick % 4 === 0 || formants.length === 0)) formants = m.transfer(a).formants;
+        const info = clean?[]:infoRef.current(m, f, tele);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalCompositeOperation = "source-over";
         ctx.fillStyle = "#000";
@@ -127,16 +124,17 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
         cssScale(ctx, w, h);
         const view = clean ? { ...st.view, calipers: false, grid: false } : st.view;
         const canEdit = interactiveRef.current;
-        r.draw(ctx, m, f, a, tele, view, { hover: canEdit ? hoverRef.current : null, drag: canEdit ? (dragRef.current?.id ?? null) : null, showHandles: canEdit, dt, formants: formantsRef.current && !clean ? formants : [], slots: clean ? [] : slotsRef.current(m, a, f, formants, tele), info: clean ? [] : info.map((s) => s.toUpperCase()) });
-        if(!recording.on||recording.owner?.options.subtitles!==false)overlayRef.current?.(ctx, r, m, f, a, { w, h, dt });
+        r.draw(ctx, m, f, a, tele, view, { hover: canEdit ? hoverRef.current : null, drag: canEdit ? (dragRef.current?.id ?? null) : null, showHandles: canEdit&&!clean, dt, formants: formantsRef.current && !clean ? formants : [], slots: clean ? [] : slotsRef.current(m, a, f, formants, tele), info: clean ? [] : info.map((s) => s.toUpperCase()) });
+        if(!recording.on||(recording.owner?.options.captionPosition!=="bottom"&&recording.owner?.options.subtitles!==false))overlayRef.current?.(ctx, r, m, f, a, { w, h, dt });
         glow.apply(canvas, ctx, dpr);
+        if(clean)recording.owner?.markSourceFrame(canvas);
       }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
-      ro.disconnect();
+      ro.disconnect();canvas.style.objectFit="";
     };
   }, [model]);
 

@@ -3021,3 +3021,5 @@ html.in-browser .resize-grip {
  .app:not(.in-plugin) .right{gap:8px}
  .app:not(.in-plugin) .hv-studio{top:8px;bottom:8px;max-height:none;width:min(420px,60vw)}
 }
+
+.hv-save-link{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 10px;color:#eaf7ff;background:#16394c;border:1px solid #3487c4;text-decoration:none;font:inherit;overflow-wrap:anywhere}.hv-file-actions{gap:6px}.hv-file-actions>a:first-child{background:#245875;font-weight:600}.hv-exported{border:1px solid #285066;padding:8px;display:grid;gap:8px}.hv-render-progress{background:#102632;padding:8px;display:grid;gap:6px;font-size:13px}.hv-render-progress progress{width:100%}.hv-paste-hint{border:1px solid #285066;padding:8px;color:#a9dcf8;line-height:1.45}@media(max-width:760px){.hv-file-actions>a,.hv-file-actions>button{flex:1 1 120px;min-height:44px}.hv-render-progress button{min-height:42px}.hv-paste-hint{font-size:14px}}

@@ -1,3 +1,4 @@
+import {recording} from "../song/record.ts";
 import { useEffect, useRef } from "react";
 import { Glow } from "./render/vector.ts";
 import { cssScale, type CanvasFrame } from "./useCanvas.ts";
@@ -30,6 +31,9 @@ export function usePhosphor(draw: (f: CanvasFrame) => void, opts: { sigma?: numb
     let raf = 0;
     let last = performance.now();
     const loop = (now: number) => {
+      // Preserve timeline callbacks (including PianoRoll), but spare the encoder
+      // and physical voice the cost of drawing unrelated instruments every frame.
+      if(recording.on&&now-last<95){raf=requestAnimationFrame(loop);return;}
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       // a window moved to a display with another scale changes DPR without a resize

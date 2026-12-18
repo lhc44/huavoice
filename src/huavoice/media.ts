@@ -26,7 +26,7 @@ export function encodeWav(audio:AudioBuffer,start=0,end=audio.duration):Blob{
  return new Blob([buf],{type:"audio/wav"});
 }
 export async function decode(file:Blob){const ctx=new AudioContext();try{return await ctx.decodeAudioData(await file.arrayBuffer());}finally{await ctx.close();}}
-export function download(blob:Blob,name:string){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);}
+export function download(blob:Blob,name:string){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;a.style.display="none";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),120000);}
 /** Video trim uses the already recorded video, not a second character scene.
  * Playback-rate 1 re-encoding; elapsed time is the selected clip length. */
 export async function trimVideo(file:File,start:number,end:number,signal:AbortSignal):Promise<File>{

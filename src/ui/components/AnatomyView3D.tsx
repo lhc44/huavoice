@@ -15,7 +15,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Anatomy3D } from "../render/anatomy3d.ts";
 import { Petting } from "../render/petting.ts";
 import { drawReadouts } from "../render/readouts.ts";
-import { recording } from "../../song/record.ts";
+import { recording,captureSize } from "../../song/record.ts";
 import { Glow, label } from "../render/vector.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 import { sameBody } from "../body.ts";
@@ -164,20 +164,13 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
     canvas.addEventListener("pointerleave", offHead);
 
     let w = 0, h = 0, dpr = 1;
-    const maxDpr = () => Math.min(feedRef.current?.maxDpr ?? 2, window.devicePixelRatio || 1);
-    /** a fed head (no settings of its own to keep) goes back to its framing when its pane changes shape */
-    let refit = false;
-    const fit = () => {
-      const b = wrap.getBoundingClientRect();
-      dpr = maxDpr();
-      refit = !!feedRef.current && (b.width !== w || b.height !== h);
-      w = b.width;
-      h = b.height;
-      canvas.width = Math.max(1, Math.round(w * dpr));
-      canvas.height = Math.max(1, Math.round(h * dpr));
-      gl.setPixelRatio(dpr);
-      gl.setSize(Math.max(1, w), Math.max(1, h), false);
-      r.resize(Math.max(1, w), Math.max(1, h));
+    const size=()=>{const b=wrap.getBoundingClientRect(),normal=Math.min(feedRef.current?.maxDpr??2,window.devicePixelRatio||1);return feedRef.current?{w:b.width,h:b.height,dpr:normal,clean:false}:captureSize(b.width,b.height,normal);};
+    let refit=false,cleanSize=false;
+    const fit=()=>{const next=size();refit=(!!feedRef.current&&(next.w!==w||next.h!==h))||next.clean!==cleanSize;
+      w=next.w;h=next.h;dpr=next.dpr;cleanSize=next.clean;
+      canvas.style.objectFit=cleanSize?"contain":"";
+      canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));
+      gl.setPixelRatio(dpr);gl.setSize(Math.max(1,w),Math.max(1,h),false);r.centred=cleanSize||!readoutsRef.current;r.resize(Math.max(1,w),Math.max(1,h));
     };
     const ro = new ResizeObserver(fit);
     ro.observe(wrap);
@@ -187,11 +180,12 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
     let formants: number[] = [];
     let epoch = -1;
     const loop = (now: number) => {
+      if(!feedRef.current&&recording.on&&now-last<30){raf=requestAnimationFrame(loop);return;}
       const dt = Math.min(0.05, (now - last) / 1000);
       // the face's expression keeps real time (a held note lasts as long at a low frame rate)
       const elapsed = Math.min(0.5, (now - last) / 1000);
       last = now;
-      if (maxDpr() !== dpr) fit();
+      const next=size();if(next.dpr!==dpr||next.w!==w||next.h!==h||next.clean!==cleanSize)fit();
       const st = useStore.getState();
       const feed = feedRef.current;
       let tele: TelemetryMessage | null, a: HumanArtic;
@@ -258,19 +252,20 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
           const slots = slotsRef.current(m, a, f, formants, tele);
           drawReadouts(ctx, { w, h, compact: r.compact, slotX: w - Math.min(340, w * 0.42), slotY: h - Math.min(236, h * 0.3) }, formantsRef.current ? formants : [], info, slots);
         }
-        if(!recording.on||recording.owner?.options.subtitles!==false)overlayRef.current?.(ctx, r.faceView(m, f, a), m, f, a, { w, h, dt });
+        if(!recording.on||(recording.owner?.options.captionPosition!=="bottom"&&recording.owner?.options.subtitles!==false))overlayRef.current?.(ctx, r.faceView(m, f, a), m, f, a, { w, h, dt });
         // the hearts start beside the crown on the side the face looks to, and drift that way
         crown = r.crown(m);
         pet.update(elapsed, [crown.x + r.facing * 7 * crown.cmPx, crown.y + 0.5 * crown.cmPx], crown.cmPx);
         pet.draw(ctx, r.facing, crown.cmPx);
         if(!skin||skinId==="hologram"||skinId==="medical")glow.apply(canvas, ctx, dpr);
+        if(clean)recording.owner?.markSourceFrame(canvas);
       }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
-      ro.disconnect();
+      ro.disconnect();canvas.style.objectFit="";
       canvas.removeEventListener("dblclick", home);
       canvas.removeEventListener("pointermove", onHover);
       canvas.removeEventListener("pointerleave", offHead);

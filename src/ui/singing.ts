@@ -232,6 +232,12 @@ export function sungNow(): { key: unknown; text: string } | null {
   return sounding ? { key: sounding, text: written(sounding.syl) } : null;
 }
 
+/** Live score note, from the same engine clock that drives the lyric. */
+export function sungMidiNow():number|null{
+ const d=demoRun;if(d){if(d.offset===null)return null;const t=now()-d.offset,k=d.times.findIndex(([a,b])=>t>=a&&t<b);return k<0?null:d.midi[k];}
+ return sounding?.midi??null;
+}
+
 /** The syllable whose vowel is sounding from the keys now (null when no key sings). */
 export function soundingSyllable(): string | null {
   return sounding?.syl.text ?? null;
