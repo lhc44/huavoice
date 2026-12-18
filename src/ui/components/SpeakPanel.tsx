@@ -1,3 +1,4 @@
+import {useT} from "../../huavoice/i18n.ts";
 import { useEffect, useMemo, useState } from "react";
 import { skippedLines } from "../skipped.ts";
 import { useStore } from "../store.ts";
@@ -18,7 +19,8 @@ import { engine } from "../../audio/AudioEngine.ts";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 
 const EXAMPLES: Record<Lang, string[]> = {
-  en: ["你好，欢迎来到华声实验室。", "Hello. Can you hear me?", "She sells sea shells by the sea shore.", "Every sound here is air moving through a throat.", "The quick brown fox jumps over the lazy dog."],
+  zh: ["你好，欢迎来到华声实验室。","妈妈骑马，麻花真香。","今天的天气很好，我们一起去公园吧。","银行的行长正在行走。","鸡、七、西，知、吃、诗。"],
+  en: ["Hello. Can you hear me?", "She sells sea shells by the sea shore.", "Every sound here is air moving through a throat.", "The quick brown fox jumps over the lazy dog."],
   tr: ["Merhaba, nasılsın?", "Bugün hava çok güzel.", "Türkçe konuşabiliyor musun?", "Şu köşe yaz köşesi, şu köşe kış köşesi."],
   es: ["Hola. ¿Me oyes?", "El rápido zorro marrón salta sobre el perro perezoso.", "Cada sonido es aire que pasa por una garganta.", "En medio de la guerra, el país luchaba por mantener un caldo caliente."],
   fi: ["Hei, kuuletko minua?", "Revontulet leiskuvat talven yllä.", "Vesihiisi sihisi hississä.", "Yöllä Suomi soi hiljaa.", "Ärrän kierrän ympäri orren, ässän pistän taskuun."],
@@ -159,6 +161,7 @@ function Lines() {
 }
 
 export function SpeakRight() {
+  const t=useT();
   const body = useStore((s) => s.body);
   const f0 = useStore((s) => s.source.f0);
   const start = useStore((s) => s.start);
@@ -254,7 +257,7 @@ export function SpeakRight() {
               spellCheck={!ipa}
               lang={ipa ? undefined : lang}
               aria-label={ipa ? "IPA to speak" : "Text to speak"}
-              placeholder={ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say"}
+              placeholder={t(ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say")}
             />
           </div>
           <div className="say-row">

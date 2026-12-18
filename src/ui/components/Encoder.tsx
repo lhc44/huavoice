@@ -1,3 +1,4 @@
+import {useT} from "../../huavoice/i18n.ts";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { currentRevision } from "../../audio/pluginBridge.ts";
 import { SLOTS } from "../colors.ts";
@@ -147,6 +148,7 @@ export interface EncoderPage {
  * positions across pages (so a colour stays put); a single short page can use fewer columns.
  */
 export function EncoderPages(props: { pages: EncoderPage[]; footer?: ReactNode; label: string; columns?: number }) {
+  const t=useT();
   const cols = props.columns ?? 4;
   const [page, setPage] = useState(0);
   const p = props.pages[Math.min(page, props.pages.length - 1)];
@@ -156,13 +158,13 @@ export function EncoderPages(props: { pages: EncoderPage[]; footer?: ReactNode; 
         <div className="enc-tabs" role="group" aria-label={`${props.label} pages`}>
           {props.pages.map((pg, i) => (
             <button key={pg.name} type="button" className={`enc-tab${i === page ? " on" : ""}`} aria-pressed={i === page} onClick={() => setPage(i)}>
-              {pg.name}
+              {t(pg.name)}
             </button>
           ))}
         </div>
       )}
       <div className={`enc-row cols-${cols}`} role="group" aria-label={p.name}>
-        {Array.from({ length: cols }, (_, i) => i).map((i) => (p.encoders[i] ? <Encoder key={`${p.name}-${p.encoders[i].label}`} {...p.encoders[i]} slot={i} /> : <div key={`empty-${i}`} className="encoder empty" aria-hidden="true" />))}
+        {Array.from({ length: cols }, (_, i) => i).map((i) => (p.encoders[i] ? <Encoder key={`${p.name}-${p.encoders[i].label}`} {...p.encoders[i]} label={t(p.encoders[i].label)} slot={i} /> : <div key={`empty-${i}`} className="encoder empty" aria-hidden="true" />))}
       </div>
       {props.footer && <div className="enc-footer">{props.footer}</div>}
     </div>

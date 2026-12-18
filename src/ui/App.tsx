@@ -1,3 +1,5 @@
+import {useLocale,useT} from "../huavoice/i18n.ts";
+import {PronunciationLab} from "../huavoice/PronunciationLab.tsx";
 import { QuickImport } from "../huavoice/QuickImport.tsx";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useStore } from "./store.ts";
@@ -36,6 +38,7 @@ function showId(): string | null {
 }
 
 function TopBar() {
+  const t=useT();const {locale,setLocale}=useLocale();
   const started = useStore((s) => s.started);
   const volume = useStore((s) => s.volume);
   const setVolume = useStore((s) => s.setVolume);
@@ -55,7 +58,7 @@ function TopBar() {
     <header className="topbar">
       <div className="brand">
         <span className="wordmark">华声 HuaVoice</span>
-        <span className="tagline">中文物理人声合成实验室</span>
+        <span className="tagline">{t("Chinese physical voice laboratory")}</span>
       </div>
       <Segmented<Mode>
         label="模式"
@@ -78,23 +81,18 @@ function TopBar() {
         }
       />
       <div className="topbar-right">
-        {!inPlugin && <QuickImport />}
+        {!inPlugin && <><QuickImport /><PronunciationLab /><button className="hv-trigger" onClick={()=>setLocale(locale==="zh"?"en":"zh")}>{locale==="zh"?"English":"简体中文"}</button></>}
         <label className="volume">
-          <span>音量</span>
+          <span>{t("Volume")}</span>
           <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} style={{ "--pos": `${volume * 100}%` } as React.CSSProperties} />
         </label>
         {stopped ? (
           <span className="load error">{stopped}</span>
         ) : started ? (
           <span className="load" title={"Share of the audio thread's time budget used by the simulation" + (light ? ". This device couldn't keep up at 48 kHz, so the voice runs at 32 kHz: lighter, a little duller. Reload to try 48 kHz again." : "")}>
-            引擎负载 {Math.round(load * 100)} %{light && " · 32 kHz"}
+            {t("Engine load")} {Math.round(load * 100)} %{light && " · 32 kHz"}
           </span>
         ) : null}
-        {!inPlugin && (
-          <a className="plugin-link" href="./plugin/" title="CHIMERA as a CLAP, VST3 and AU plugin for your DAW">
-            Plugin
-          </a>
-        )}
         {!inPlugin && (
           <a className="repo-link" href="https://github.com/lhc44/huavoice" target="_blank" rel="noreferrer" aria-label="Source code on GitHub" title="Source code on GitHub">
             <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">

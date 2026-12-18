@@ -1,3 +1,4 @@
+import {useT} from "../../huavoice/i18n.ts";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 /**
@@ -9,14 +10,15 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
  * screen you touch (AGENTS.md; the layout lint checks the order).
  */
 export function Screen(props: { title?: string; sub?: string; lead?: ReactNode; focus?: boolean; watch?: boolean; className?: string; tools?: ReactNode; children: ReactNode; label?: string }) {
+  const t=useT();
   const { title, sub, lead, focus, watch, className, tools, children, label } = props;
   return (
-    <section className={`screen${focus ? " focus" : ""}${watch ? " watch" : ""}${className ? " " + className : ""}`} aria-label={label ?? title}>
+    <section className={`screen${focus ? " focus" : ""}${watch ? " watch" : ""}${className ? " " + className : ""}`} aria-label={label||title?t((label??title)!):undefined}>
       {(title || lead || sub || tools) && (
         <header className="screen-head">
-          {title && <h2 className="screen-title">{title}</h2>}
+          {title && <h2 className="screen-title">{t(title)}</h2>}
           {lead}
-          {sub && <span className="screen-sub">{sub}</span>}
+          {sub && <span className="screen-sub">{t(sub)}</span>}
           {tools && <div className="screen-tools">{tools}</div>}
         </header>
       )}
@@ -27,10 +29,11 @@ export function Screen(props: { title?: string; sub?: string; lead?: ReactNode; 
 
 /** A framed caps button; `on` lights it and sets aria-pressed (a toggle) unless it's a plain action. */
 export function Chip(props: ButtonHTMLAttributes<HTMLButtonElement> & { on?: boolean; toggle?: boolean; tone?: "slot0" | "slot1" | "slot2" | "slot3" | "amber" }) {
+  const t=useT();
   const { on, toggle = true, tone, className, children, ...rest } = props;
   return (
     <button type="button" {...rest} className={`chip${on ? " on" : ""}${tone ? " " + tone : ""}${className ? " " + className : ""}`} aria-pressed={toggle ? !!on : undefined}>
-      {children}
+      {typeof children==="string"?t(children.trim()):children}
     </button>
   );
 }

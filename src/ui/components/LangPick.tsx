@@ -1,8 +1,10 @@
+import {useT} from "../../huavoice/i18n.ts";
 import { type DialectPreset, type Lang } from "../../wasm/engine.ts";
 import { Menu } from "./Controls.tsx";
 import { Chip } from "./Screen.tsx";
 
 const LANGS: { value: Lang; label: string; name: string }[] = [
+  { value: "zh", label: "普通话", name: "Mandarin" },
   { value: "en", label: "EN", name: "English" },
   { value: "tr", label: "TR", name: "Turkish" },
   { value: "es", label: "ES", name: "Spanish" },
@@ -17,11 +19,12 @@ const DIALECT_LABELS: { value: DialectPreset; label: string }[] = [
 
 /** The language typed words are read in: language chips for a screen's tools. `off` lights none (IPA input). */
 export function LangPick(props: { value: Lang; onChange: (l: Lang) => void; off?: boolean; dialect?: DialectPreset; onDialectChange?: (d: DialectPreset) => void }) {
+  const t=useT();
   return (
     <div className="lang-pick" role="group" aria-label="Language">
       {LANGS.map((l) => (
         <Chip key={l.value} on={!props.off && props.value === l.value} onClick={() => props.onChange(l.value)} title={l.name} aria-label={l.name}>
-          {l.label}
+          {l.value==="zh"?t("Mandarin"):l.label}
         </Chip>
       ))}
       {!props.off && props.value === "es" && props.dialect && props.onDialectChange && (

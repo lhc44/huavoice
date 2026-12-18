@@ -1,3 +1,4 @@
+import {useT} from "../../huavoice/i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 import { useStore } from "../store.ts";
@@ -41,6 +42,7 @@ export const singInfo: InfoFn = (_m, _f, tele) => {
 };
 
 function Lyrics() {
+  const t=useT();
   const lyrics = useSing((s) => s.lyrics);
   const lang = useSing((s) => s.lang);
   const syllables = useSing((s) => s.syllables);
@@ -60,7 +62,7 @@ function Lyrics() {
         rows={Math.min(4, lyrics.split("\n").length)}
         lang={lang}
         aria-label="Lyrics to sing"
-        placeholder="Type the words to sing"
+        placeholder={t("Type the words to sing")}
         title="Sing sings these words to the tune, a line to each of its phrases. Each key sings the next syllable; hold a key while you press the next one to sing legato. A lone “-” between words holds a vowel over several notes; hyphens split a word your way (“ti-ger”)."
       />
       <div className="syllables" role="group" aria-label="Syllables. Each note sings the marked one; choose another to start there.">
@@ -151,6 +153,7 @@ function SongControls() {
  * replaces it. Record video sings it again into a clip of the face screen (Share and Save once it's done).
  */
 function SingActions() {
+  const t=useT();
   const start = useStore((s) => s.start);
   const playing = useSing((s) => s.playing);
   const tune = useSing((s) => s.tune);
@@ -246,7 +249,7 @@ function SingActions() {
       />
       {canRecord() && (
         <Chip toggle={false} onClick={() => (recording ? stop() : sing(tune, true))} title="Sing it again and record the face into a video">
-          {recording ? "Cancel" : "Record video"}
+          {t(recording ? "Cancel" : "Record video")}
         </Chip>
       )}
       {clip && share && (
@@ -256,7 +259,7 @@ function SingActions() {
       )}
       {clip && (
         <a className="chip" href={clip.url} download={clip.file.name}>
-          Save
+          {t("Save")}
         </a>
       )}
     </ActionBar>

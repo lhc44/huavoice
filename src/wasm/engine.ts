@@ -108,12 +108,12 @@ export class EnglishG2P {
 
   /** Text → phrases of segments. `dialect` is a Spanish preset name (neutro, rioplatense, castellano). */
   toPhrases(text: string, lang: Lang = "en", dialect?: DialectPreset): Phrase[] {
-    return call("g2pPhrases", { text, lang, dialect });
+    return call("g2pPhrases", { text, lang: lang === "zh" ? "en" : lang, dialect });
   }
 
   /** One word → segments with lexical stress. `reduce`: weak forms of function words (speech). */
   word(w: string, reduce = true, lang: Lang = "en", dialect?: DialectPreset): Segment[] {
-    return call("g2pWord", { word: w, reduce, lang, dialect });
+    return call("g2pWord", { word: w, reduce, lang: lang === "zh" ? "en" : lang, dialect });
   }
 }
 
@@ -164,7 +164,7 @@ export class MandarinLexicon {
  * and Mandarin once its lexicon is loaded.
  */
 export function lyricsToSyllables(text: string, lang: Lang = "en", dialect?: DialectPreset): Syllable[] {
-  return call("lyricsToSyllables", { text, lang, dialect });
+  return call("lyricsToSyllables", { text, lang: lang === "zh" ? "en" : lang, dialect });
 }
 
 /**
@@ -208,7 +208,7 @@ export interface PlanOptions {
 }
 
 export function planUtterance(segments: Segment[], options: PlanOptions): Plan {
-  return call("planUtterance", { segments, options });
+  return call("planUtterance", { segments, options: {...options,lang:options.lang === "zh" ? undefined : options.lang} });
 }
 
 /** How many planned segments each segment becomes (a diphthong is planned as its two vowels). */
@@ -217,7 +217,7 @@ export function plannedCounts(ipa: string[]): number[] {
 }
 
 export function planPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number }[], options: PlanOptions): Plan {
-  return call("planPhrases", { phrases: phrases.map((p) => ({ segments: p.segments, intonation: p.intonation, pause: p.pause })), options });
+  return call("planPhrases", { phrases: phrases.map((p) => ({ segments: p.segments, intonation: p.intonation, pause: p.pause })), options: {...options,lang:options.lang === "zh" ? undefined : options.lang} });
 }
 
 export function planSong(notes: SungNote[], options: { body: BodyMix; bpm: number; t0: number; vibrato: number }): Plan {
@@ -332,3 +332,6 @@ export function creaturePreview(id: string, params?: Record<string, number>): Cr
 
 export const zhRead = (text: string): string[] => call("zhRead", {text});
 export const zhSyllable = (pinyin: string, text: string): Syllable => call("zhSyllable", {pinyin, text});
+
+export const isMandarinText = (text:string):boolean => call("zhText",{text});
+export function readSpeech(text:string,lang:Lang="zh",dialect?:DialectPreset):Phrase[]{return call("speakPhrases",{text,lang:lang==="zh"?"en":lang,dialect,forceMandarin:lang==="zh"});}

@@ -202,6 +202,14 @@ fn dispatch(st: &mut State, req: &Value) -> Res {
         // Turkish and Finnish need no dictionary: their spelling rules are the G2P
         "trPhrases" => to_json(&turkish::to_phrases(&arg::<String>(req, "text")?)),
         "fiPhrases" => to_json(&finnish::to_phrases(&arg::<String>(req, "text")?)),
+        "speakPhrases" => {
+            let mut es = SpanishG2P::new();
+            apply_dialect(&mut es, req)?;
+            to_json(&chimera::phonetics::speak::to_phrases_with_mandarin(
+                &arg::<String>(req, "text")?, arg::<Option<Lang>>(req, "lang")?.unwrap_or_default(),
+                &st.g2p, &es, &st.mandarin, arg::<Option<bool>>(req, "forceMandarin")?.unwrap_or(false)))
+        }
+        "zhText" => to_json(&chimera::phonetics::speak::is_mandarin_text(&arg::<String>(req, "text")?)),
         // ---------------------------------------------------------------- creatures
         "creaturePreview" => {
             let id: String = arg(req, "id")?;

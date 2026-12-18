@@ -1,3 +1,4 @@
+import {useT} from "../../huavoice/i18n.ts";
 import { useId } from "react";
 
 export function Slider(props: {
@@ -10,6 +11,7 @@ export function Slider(props: {
   format?: (v: number) => string;
   log?: boolean;
 }) {
+  const t=useT();
   const id = useId();
   const { label, value, min, max, step, onChange, format, log } = props;
   const toPos = (v: number) => (log ? (Math.log(v) - Math.log(min)) / (Math.log(max) - Math.log(min)) : (v - min) / (max - min));
@@ -18,7 +20,7 @@ export function Slider(props: {
   return (
     <div className="slider">
       <label htmlFor={id}>
-        <span>{label}</span>
+        <span>{t(label)}</span>
         <output>{format ? format(value) : value.toFixed(2)}</output>
       </label>
       <input
@@ -36,20 +38,22 @@ export function Slider(props: {
 }
 
 export function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  const t=useT();
   return (
     <label className="toggle">
       <input type="checkbox" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} />
-      <span>{props.label}</span>
+      <span>{t(props.label)}</span>
     </label>
   );
 }
 
 export function Segmented<T extends string>(props: { value: T | null; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+  const t=useT();
   return (
-    <div className="segmented" role="radiogroup" aria-label={props.label}>
+    <div className="segmented" role="radiogroup" aria-label={t(props.label)}>
       {props.options.map((o) => (
         <button key={o.value} role="radio" aria-checked={props.value === o.value} className={props.value === o.value ? "on" : ""} onClick={() => props.onChange(o.value)}>
-          {o.label}
+          {t(o.label)}
         </button>
       ))}
     </div>
@@ -58,6 +62,7 @@ export function Segmented<T extends string>(props: { value: T | null; options: {
 
 /** A choice of a few named things (a song, a pattern), as a native select in the vector look. */
 export function Menu<T extends string>(props: { label: string; value: T; options: { value: T; label: string; disabled?: boolean }[]; onChange: (v: T) => void; icon?: "note" }) {
+  const t=useT();
   return (
     <span className={`menu${props.icon ? " with-icon" : ""}`}>
       {props.icon === "note" && (
@@ -66,10 +71,10 @@ export function Menu<T extends string>(props: { label: string; value: T; options
           <path d="M6.6 12.4V1.5l4.4 2.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
         </svg>
       )}
-      <select aria-label={props.label} value={props.value} onChange={(e) => props.onChange(e.target.value as T)}>
+      <select aria-label={t(props.label)} value={props.value} onChange={(e) => props.onChange(e.target.value as T)}>
         {props.options.map((o) => (
           <option key={o.value} value={o.value} disabled={o.disabled}>
-            {o.label}
+            {t(o.label)}
           </option>
         ))}
       </select>

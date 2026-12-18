@@ -3,10 +3,10 @@
  * and plays, and this follows what it says (docs/plugin.md, "Speak").
  */
 import { create } from "zustand";
-import {isMandarinSpeech,mandarinSpeech,applyMandarinTones} from "../huavoice/mandarinSpeech.ts";
+import {mandarinSpeech,applyMandarinTones} from "../huavoice/mandarinSpeech.ts";
 import { inPlugin } from "../audio/pluginBridge.ts";
 import type { BodyMix } from "../wasm/types.ts";
-import { EnglishG2P, MandarinLexicon, finnishPhrases, turkishPhrases, type DialectPreset, type Lang, type Phrase } from "../wasm/engine.ts";
+import { EnglishG2P, MandarinLexicon, hasHan, isMandarinText, readSpeech, type DialectPreset, type Lang, type Phrase } from "../wasm/engine.ts";
 import { tokenizeIpa } from "../wasm/engine.ts";
 import { planPhrases, type Plan, type Segment } from "../wasm/engine.ts";
 import { engine } from "../audio/AudioEngine.ts";
@@ -107,34 +107,28 @@ export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; di
   const token = ++speakToken;
   await ready?.();
   if (token !== speakToken || !text.trim()) return null;
+  const lang = o.lang ?? "zh";
+  const mandarin = !o.ipa && (lang === "zh" || isMandarinText(text));
   let phrases: Phrase[];
-  if (!o.ipa && isMandarinSpeech(text)) {
-    await zh.load();
-    if (token !== speakToken) return null;
-    const zhPlan=mandarinSpeech(text);
-    if (!zhPlan.phrases.length) return null;
-    return speakPhrases(zhPlan.phrases,{...o,englishSpeech:false,tones:zhPlan.tones});
-  }
   if (o.ipa) phrases = ipaToPhrases(text);
-  else if (o.lang === "tr") phrases = turkishPhrases(text);
-  else if (o.lang === "fi") phrases = finnishPhrases(text);
   else {
-    if (o.lang !== "es") {
-      try {
-        await g2p.load();
-      } catch {
-        // dictionary unavailable: the letter-to-sound rules still work
-      }
-    }
-    // stopped or replaced while the dictionary loaded (the first time, a download)
+    await Promise.all([lang === "en" || mandarin ? g2p.load().catch(() => {}) : null, hasHan(text) ? zh.load() : null]);
     if (token !== speakToken) return null;
-    phrases = g2p.toPhrases(text, o.lang ?? "en", o.dialect);
+    phrases = readSpeech(text,lang,o.dialect);
   }
   if (!phrases.length) return null;
-  return speakPhrases(phrases, { ...o, englishSpeech: o.ipa || (o.lang ?? "en") === "en", lang: o.lang ?? "en" });
+  return speakPhrases(phrases,{...o,lang,englishSpeech:o.ipa || (!mandarin && lang === "en")});
 }
 
 /** The player stops speech (Stop, the tab, the body): what is being said, and text still waiting. */
+/** V1 tone planner, for side-by-side algorithm comparison on the same current airway. */
+export async function speakLegacy(text:string,o:{body:BodyMix;rate:number;f0:number},ready:()=>Promise<void>){
+  const token=++speakToken;await ready();await zh.load();
+  if(token!==speakToken)return null;
+  const p=mandarinSpeech(text);
+  if(!p.phrases.length)return null;
+  return speakPhrases(p.phrases,{...o,englishSpeech:false,tones:p.tones});
+}
 export function stopSpeaking(): void {
   speakToken++;
   cutSpeech();

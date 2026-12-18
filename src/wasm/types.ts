@@ -179,6 +179,9 @@ export interface Segment {
   glide?: number;
   /** a long sound: this many times the duration rules' length (Turkish's vowel before ğ) */
   length?: number;
+  pitch?: [number, number][];
+  inherentMs?: [number, number];
+  english?: boolean;
 }
 
 /** What the engine will not say as written in a piece of IPA text (see `skippedIpa`). */
@@ -208,7 +211,7 @@ export interface Plan {
 /** The language Latin-script words are read in: their script can't tell English, Turkish, Spanish
  *  and Finnish apart, so the player chooses (Rust's `syllables::Lang`). Hangul and Cyrillic go to
  *  their own front ends. */
-export type Lang = "en" | "tr" | "es" | "fi";
+export type Lang = "zh" | "en" | "tr" | "es" | "fi";
 
 export interface Phrase {
   segments: Segment[];

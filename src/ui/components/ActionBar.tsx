@@ -1,3 +1,4 @@
+import {useT} from "../../huavoice/i18n.ts";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useStore } from "../store.ts";
 
@@ -49,12 +50,13 @@ export function ActionBar(props: { label: string; onSpace: () => void; children:
  * starts, every main button waits, and the one pressed (`pressed`, default all) says so.
  */
 export function PrimaryButton(props: { label: string; playing?: boolean; busy?: string | null; pressed?: boolean; icon?: "play" | "breath"; className?: string; title?: string; onClick: () => void }) {
+  const t=useT();
   const starting = useStore((s) => s.starting);
   const text = starting && props.pressed !== false ? "启动中…" : props.busy ? props.busy : props.playing ? "停止" : props.label;
   return (
     <button type="button" className={`act-primary${props.playing ? " on" : ""}${props.className ? " " + props.className : ""}`} onClick={props.onClick} disabled={starting || !!props.busy} title={props.title}>
       <span className={`act-icon ${props.playing ? "stop" : (props.icon ?? "play")}`} aria-hidden="true" />
-      {text}
+      {t(text)}
     </button>
   );
 }

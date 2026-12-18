@@ -30,6 +30,6 @@ export const EXAMPLES={
  sing:{version:"1.0",mode:"sing",language:"zh-CN",voice:"female",title:"原创测试旋律",bpm:90,notes:[{midi:60,beats:1,lyric:"你"},{midi:64,beats:1,lyric:"好"},{midi:67,beats:1,lyric:"呀"},{midi:65,beats:1,lyric:"~"},{midi:0,beats:1,lyric:""}]}
 };
 export function promptFor(mode){
- return "分析我提供的"+(mode==="sing"?"歌曲、简谱、MIDI 或乐谱。提取单声部主唱旋律、歌词、音高和节奏；midi 为整数音高（60=C4），0=休止，beats 为拍数，~ 为上一字延音；一音符对应一个音节，可选 pinyin（带数字声调）。":"中文文本或语音。提取准确文本，选择声线和语速。")+" 仅输出符合以下 HuaVoice HVF 1.0 示例的合法 JSON；voice 为 male/female/child。不确定的内容先询问或说明，不要编造旋律。\n"+JSON.stringify(EXAMPLES[mode],null,2);
+ return "分析我提供的"+(mode==="sing"?"歌曲视频、音频、简谱、MIDI 或乐谱。提取单声部主唱旋律、歌词、音高和节奏；midi 为整数音高（60=C4），0=休止，beats 为拍数，~ 为上一字延音；一音符对应一个音节，可选 pinyin（带数字声调）。":"中文文本、语音或视频。提取准确文本，选择声线和语速。")+" 仅输出符合以下 HuaVoice HVF 1.0 示例的合法 JSON；voice 为 male/female/child。不确定的内容先询问或说明，不要编造旋律。\n"+JSON.stringify(EXAMPLES[mode],null,2);
 }
 

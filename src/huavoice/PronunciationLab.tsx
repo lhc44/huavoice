@@ -1,0 +1,28 @@
+import {useState} from "react";
+import {useStore} from "../ui/store.ts";
+import {useSpeech,speakText,speakLegacy,stopSpeaking} from "../ui/speech.ts";
+import {useSing} from "../ui/singing.ts";
+import {PRESETS,defaultF0} from "../ui/body.ts";
+import {useLocale,useT} from "./i18n.ts";
+const groups=[
+ {zh:"四声与轻声",en:"Tones",items:["妈 mā","麻 má","马 mǎ","骂 mà","妈妈 māma","你好 nǐhǎo"]},
+ {zh:"平翘舌及舌面音",en:"Sibilants",items:["资 zī","知 zhī","鸡 jī","七 qī","西 xī","诗 shī","吃 chī","日 rì","沙 shā","书 shū","说 shuō"]},
+ {zh:"韵母",en:"Finals",items:["安 ān","昂 áng","恩 ēn","亨 hēng","音 yīn","英 yīng","鱼 yú","火 huǒ","外 wài","月 yuè"]},
+ {zh:"连续语句",en:"Sentences",items:["我刚才在花园里看见一只黄色的小猫，它跑得很快。","银行的行长正在行走。","小朋友喜欢吃糖，也喜欢唱歌。","妈妈骑马，麻花真香。"]}
+];
+export function PronunciationLab(){
+ const t=useT(),en=useLocale(s=>s.locale)==="en";
+ const [open,setOpen]=useState(false),[text,setText]=useState("你好，欢迎来到华声实验室。"),[voice,setVoice]=useState<"male"|"female"|"child">("female"),[status,setStatus]=useState("");
+ async function play(v:string,legacy=false){
+  setStatus(en?"Preparing…":"准备中…");
+  try{const s=useStore.getState();s.setMode("speak");useSing.getState().setLang("zh");s.setBody(PRESETS[voice]);useSpeech.getState().edit({text:v,ipa:false,rate:1});const opts={body:PRESETS[voice],rate:1,f0:defaultF0(PRESETS[voice])};const ready=async()=>{await s.start();if(!useStore.getState().started)throw Error("Audio failed");};if(legacy)await speakLegacy(v,opts,ready);else await speakText(v,{...opts,ipa:false,lang:"zh"},ready);setStatus(legacy?(en?"V1 tone algorithm":"旧版声调算法"):(en?"V2 Mandarin":"新版普通话"));}catch(e){setStatus(String(e));}
+ }
+ return <><button className="hv-trigger" onClick={()=>setOpen(true)}>{t("Mandarin lab")}</button>{open&&<div className="hv-backdrop" onClick={()=>setOpen(false)}><section className="hv-modal" role="dialog" aria-modal="true" aria-label={t("Mandarin lab")} onClick={e=>e.stopPropagation()}>
+ <header><h2>{t("Mandarin lab")}</h2><button onClick={()=>setOpen(false)}>{en?"Close":"关闭"}</button></header>
+ <div className="hv-actions">{(["male","female","child"] as const).map(v=><button key={v} aria-pressed={v===voice} onClick={()=>setVoice(v)}>{t(v==="male"?"Male":v==="female"?"Female":"Child")}</button>)}</div>
+ {groups.map(g=><div key={g.zh}><h3>{en?g.en:g.zh}</h3><div className="hv-actions">{g.items.map(v=><button key={v} onClick={()=>{const s=v.split(" ")[0];setText(s);void play(s);}}>{v}</button>)}</div></div>)}
+ <textarea value={text} onChange={e=>setText(e.target.value)} rows={3}/>
+ <div className="hv-actions"><button onClick={()=>void play(text)}>{en?"Play V2":"新版试听"}</button><button onClick={()=>void play(text,true)}>{en?"Compare V1 tones":"旧版声调对照"}</button><button onClick={()=>{stopSpeaking();setStatus(t("Stop"));}}>{t("Stop")}</button></div>
+ <p>{en?"Comparison uses the same V2 airway, with the old tone planner only.":"对照仅切换新旧声调规划算法，使用相同的新版物理声道；不是旧版完整引擎。"}</p><p role="status">{status}</p>
+ </section></div>}</>;
+}

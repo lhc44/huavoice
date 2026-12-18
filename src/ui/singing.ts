@@ -8,6 +8,7 @@
  * and sent as one score. The words, their language, the tune, tempo and key are kept on the device.
  */
 import { create } from "zustand";
+import type {Plan} from "../wasm/engine.ts";
 import { engine } from "../audio/AudioEngine.ts";
 import { inPlugin, setParam } from "../audio/pluginBridge.ts";
 import { g2p, zh } from "./speech.ts";
@@ -33,7 +34,7 @@ export const roll: { notes: RollNote[] } = { notes: [] };
 
 export const DEFAULT_LYRICS = "你好呀，我是由空气产生的声音。";
 /** the opening words in each language (choosing the other language swaps one for the other) */
-const DEFAULT_LYRICS_OF: Record<Lang, string> = { en: DEFAULT_LYRICS, tr: "Merhaba, ben havadan yapılmış bir sesim.", es: "Hola, soy una voz hecha de aire.", fi: "Hei, olen ilmasta tehty ääni." };
+const DEFAULT_LYRICS_OF: Record<Lang, string> = { zh: DEFAULT_LYRICS, en: "Hello there, I am a voice made of air.", tr: "Merhaba, ben havadan yapılmış bir sesim.", es: "Hola, soy una voz hecha de aire.", fi: "Hei, olen ilmasta tehty ääni." };
 
 /** sung when the lyrics are empty */
 const AH: Syllable = { text: "ah", onset: [], nucleus: { ipa: "ɑ", stress: 1 }, coda: [], wordEnd: true, phraseEnd: false };
@@ -76,14 +77,14 @@ const KEPT = "chimera-sing";
  * defaults). Not in the plugin: the project keeps its words, and every instance shares this storage.
  */
 function kept(): { lyrics: string; lang: Lang; dialect: DialectPreset; tune: string; tempo: number; key: number } {
-  const d = { lyrics: DEFAULT_LYRICS, lang: "en" as Lang, dialect: "neutro" as DialectPreset, tune: TUNES[0].id, tempo: 1, key: 0 };
-  if (inPlugin) return d;
+  const d = { lyrics: DEFAULT_LYRICS, lang: "zh" as Lang, dialect: "neutro" as DialectPreset, tune: TUNES[0].id, tempo: 1, key: 0 };
+  if (inPlugin) return {...d,lang:"en"};
   try {
     const k = JSON.parse(localStorage.getItem(KEPT) ?? "null") as Record<string, unknown> | null;
     if (!k) return d;
     return {
       lyrics: typeof k.lyrics === "string" ? k.lyrics : d.lyrics,
-      lang: k.lang === "tr" || k.lang === "es" || k.lang === "fi" ? k.lang : d.lang,
+      lang: k.lang === "zh" || (k.lang === "en" && typeof k.lyrics === "string" && !hasHan(k.lyrics)) || k.lang === "tr" || k.lang === "es" || k.lang === "fi" ? k.lang : d.lang,
       dialect: k.dialect === "rioplatense" || k.dialect === "castellano" ? k.dialect : d.dialect,
       tune: TUNES.some((t) => t.id === k.tune) ? (k.tune as string) : d.tune,
       tempo: typeof k.tempo === "number" && k.tempo >= 0.5 && k.tempo <= 1.5 ? k.tempo : d.tempo,
@@ -128,6 +129,7 @@ export const useSing = create<SingState>((set, get) => ({
     // the other language's opening words give way to this one's
     const lyrics = s.lyrics === DEFAULT_LYRICS_OF[s.lang] ? DEFAULT_LYRICS_OF[lang] : s.lyrics;
     set({ lang, lyrics, syllables: lyricsToSyllables(lyrics, lang, get().dialect), cursor: 0 });
+    if(lang === "zh") ensureDictionary();
   },
   setDialect: (dialect) => {
     const s = get();
@@ -185,8 +187,8 @@ export function ensureDictionary(): void {
   // in the plugin Rust reads the lyrics, with its own copy of the dictionary
   if (inPlugin) return;
   const needs: Promise<void>[] = [];
-  if (!g2p.loaded) needs.push(g2p.load());
-  if (!zh.loaded && hasHan(useSing.getState().lyrics)) needs.push(zh.load());
+  if (!g2p.loaded && useSing.getState().lang !== "zh") needs.push(g2p.load());
+  if (!zh.loaded && (useSing.getState().lang === "zh" || hasHan(useSing.getState().lyrics))) needs.push(zh.load());
   if (!needs.length) return;
   // a failed load leaves the rest working (letter-to-sound rules for English)
   void Promise.allSettled(needs).then(() => {
@@ -411,6 +413,15 @@ engine.onPlanned((m) => {
   d.times.forEach(([a, b], k) => addNote(d.midi[k], m.t0 + a, d.text[k], true, m.t0 + b - 0.02));
 });
 
+/** Play an imported score through the same timeline and Stop lifecycle as preset tunes. */
+export function scheduleImportedPlan(plan:Plan,events:{midi:number;t0:number;t1:number;syl:Syllable}[]){
+  stopSinging();
+  const id=engine.schedule(plan), parent:number[]=[];
+  events.forEach((n,i)=>parent.push(n.syl.melisma&&i>0?parent[i-1]:i));
+  const syllables=events.map(n=>n.syl);
+  demoRun={id,times:events.map(n=>[n.t0,n.t1]),midi:events.map(n=>n.midi),text:syllables.map(n=>n.text),shown:parent.map(i=>written(syllables[i])),parent,from:events.map((_,i)=>i),end:plan.end,offset:null,hooks:{}};
+  useSing.setState({syllables,playing:"hvf",at:-1,cursor:0});
+}
 /**
  * Sing the lyrics to tune `id` (after `ready`, e.g. audio startup, resolves; unless stopped
  * meanwhile), at the chosen tempo and key; empty lyrics sing it on "la". Resolves whether it is
