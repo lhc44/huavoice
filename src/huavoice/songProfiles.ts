@@ -1,29 +1,31 @@
+import {precisionOnset,refinePrecision} from "./precision.ts";
 /** Singing profiles preserve written notes; they do not apply lexical speech tones. */
 import type {BodyMix,Plan,SungNote,VoiceSource} from "../wasm/types.ts";
 import {planSong} from "../wasm/engine.ts";
 import {speechSource} from "./natural.ts";
 import {retroflexOnset,refineRetroflex} from "./retroflex.ts";
 import tableJson from "../../crates/chimera/src/phonetics/mandarinTargets.generated.json";
-export type SongProfile="original"|"v4"|"v5"|"v6"|"v7";
+export type SongProfile="original"|"v4"|"v5"|"v6"|"v7"|"v8";
 const table=tableJson as Record<string,Record<string,{artic:Record<string,number>}>>;
 const keys=["jaw","tbX","tbY","ttCurl","root","lipAp","lipProt","lipWidth","larynx"] as const;
-export function getSongProfile():SongProfile{try{const p=localStorage.getItem("huavoice.songProfile");return p==="v4"||p==="v5"||p==="v6"||p==="v7"?p:"original";}catch{return "original";}}
+export function getSongProfile():SongProfile{try{const p=localStorage.getItem("huavoice.songProfile");return p==="v4"||p==="v5"||p==="v6"||p==="v7"||p==="v8"||p==="original"?p:"v8";}catch{return "v8";}}
 export function setSongProfile(p:SongProfile){try{localStorage.setItem("huavoice.songProfile",p);}catch{}}
 export function isChineseSong(notes:SungNote[]){return notes.some(n=>/\p{Script=Han}/u.test(n.syl.text))&&notes.every(n=>n.syl.melisma||n.syl.text==="~"||/^\p{Script=Han}+$/u.test(n.syl.text));}
 export function songSource(body:BodyMix,p:SongProfile):Partial<VoiceSource>|undefined{
- if(!["v5","v6","v7"].includes(p))return undefined;
+ if(!["v5","v6","v7","v8"].includes(p))return undefined;
  const {vibratoDepth:_,...source}=speechSource(body);
  return source;
 }
 type Options={body:BodyMix;bpm:number;t0:number;vibrato:number};
 export function prepareSong(notes:SungNote[],o:Options,p:SongProfile){
  if(p==="original"||!isChineseSong(notes))return {plan:planSong(notes,o),source:undefined};
- const refined=p==="v6"||p==="v7";
+ const refined=p==="v6"||p==="v7"||p==="v8";
  const adjusted=refined?notes.map(n=>{
    const s=n.syl;if(s.melisma)return n;
-   const onset=s.onset.map(x=>p==="v7"?retroflexOnset(x):x);
-   const lag=p==="v7"&&s.onset.some(x=>x.ipa==="tʂ"&&x.aspirated)?.072:s.voiceLag;
-   return {...n,syl:{...s,onset,voiceLag:lag,onsetShare:Math.min(s.onsetShare??.55,.49),closing:Math.min(s.closing??.2,.18)}};
+   const onset=s.onset.map(x=>p==="v8"?precisionOnset(retroflexOnset(x)):p==="v7"?retroflexOnset(x):x);
+   const lag=p==="v8"?(onset.at(-1)?.vot??s.voiceLag):p==="v7"&&s.onset.some(x=>x.ipa==="tʂ"&&x.aspirated)?.072:s.voiceLag;
+   const coda=p==="v8"?s.coda.map(x=>x.ipa==="n"||x.ipa==="ŋ"?{...x,dur:Math.max(x.dur??0,x.ipa==="ŋ"?.075:.065)}:x):s.coda;
+   return {...n,syl:{...s,onset,coda,voiceLag:lag,onsetShare:Math.min(s.onsetShare??.55,.49),closing:Math.min(s.closing??.2,.18)}};
  }):notes;
  let plan=planSong(adjusted,o);
  // Apply V4's measured OPEN monophthong targets only. Do not replace glides or nasal
@@ -46,6 +48,7 @@ export function prepareSong(notes:SungNote[],o:Options,p:SongProfile){
   for(const k of keys)if(targets[k]!==undefined)targets[k]=weights.reduce((sum,[name,w])=>sum+w*table[name][n.ipa].artic[k],0);
   return {...g,targets};
  })};
- if(p==="v7")plan=refineRetroflex(plan);
+ if(p==="v7"||p==="v8")plan=refineRetroflex(plan);
+ if(p==="v8")plan=refinePrecision(plan);
  return {plan,source:songSource(o.body,p)};
 }

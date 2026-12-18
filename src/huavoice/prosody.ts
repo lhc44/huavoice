@@ -3,11 +3,13 @@
  * tone-dependent vowel durations and shorter phrase boundaries. V2 remains the control.
  * These constants are hypotheses, not a fit to a recorded speech corpus.
  */
+import {precisionPhrases} from "./precision.ts";
 import {naturalPhrases} from "./natural.ts";
 import type {Phrase} from "../wasm/types.ts";
-export type MandarinProfile = "v2"|"v3"|"v4"|"v5"|"v6"|"v7";
+export type MandarinProfile = "v2"|"v3"|"v4"|"v5"|"v6"|"v7"|"v8";
 export function mandarinProsody(phrases:Phrase[],profile:MandarinProfile):Phrase[]{
  if(profile==="v2")return phrases;
+ if(profile==="v8")return precisionPhrases(naturalPhrases(phrases,true));
  if(profile==="v6"||profile==="v7")return naturalPhrases(phrases,profile==="v7");
  return phrases.map(p=>{
   if(!p.segments.some(s=>s.pitch?.length))return p;
@@ -36,5 +38,5 @@ export function mandarinProsody(phrases:Phrase[],profile:MandarinProfile):Phrase
 }
 
 /** Keep a listener's chosen profile for normal speech; laboratory previews override it. */
-export function getMandarinProfile():MandarinProfile{try{const v=localStorage.getItem("huavoice.mandarinProfile");return v==="v2"||v==="v3"||v==="v4"||v==="v5"||v==="v6"||v==="v7"?v:"v7";}catch{return "v7";}}
+export function getMandarinProfile():MandarinProfile{try{let v=localStorage.getItem("huavoice.mandarinProfile");if(!localStorage.getItem("huavoice.precisionMigration")){if(v===null||v==="v7"){v="v8";localStorage.setItem("huavoice.mandarinProfile",v);}localStorage.setItem("huavoice.precisionMigration","1");}return v==="v2"||v==="v3"||v==="v4"||v==="v5"||v==="v6"||v==="v7"||v==="v8"?v:"v8";}catch{return "v8";}}
 export function setMandarinProfile(v:MandarinProfile){try{localStorage.setItem("huavoice.mandarinProfile",v);}catch{}}

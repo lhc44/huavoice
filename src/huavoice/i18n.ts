@@ -4,6 +4,7 @@ function initial():Locale{try{return localStorage.getItem("huavoice.locale")==="
 if(typeof document!=="undefined")document.documentElement.lang=initial()==="zh"?"zh-CN":"en";
 export const useLocale=create<{locale:Locale;setLocale:(v:Locale)=>void}>(set=>({locale:initial(),setLocale:v=>{try{localStorage.setItem("huavoice.locale",v);}catch{} document.documentElement.lang=v==="zh"?"zh-CN":"en";set({locale:v});}}));
 const pairs:Record<string,string>={
+ "Precision Mandarin":"精准普通话",
  "Song engine":"演唱引擎","Original singing":"原版演唱","Mandarin diction":"中文咬字","Refined retroflex":"翘舌音优化",
  "Natural Mandarin":"自然普通话实验","New voice source":"独立声源",
  "Mandarin profile":"普通话模型","Calibrated vowels":"声道标定","Prosody":"韵律","Baseline":"基准",

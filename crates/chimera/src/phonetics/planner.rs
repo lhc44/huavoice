@@ -292,6 +292,9 @@ pub struct PlanOptions {
     /// V4 Mandarin-only open monophthong targets.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub mandarin_vowels: bool,
+    /// HuaVoice 1.0: preserve the principal vowel of Mandarin compound finals.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mandarin_precision: bool,
 }
 
 /// JS truthiness of an optional number (`if (s.f0)`: 0 and NaN are false).
@@ -498,12 +501,24 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         if let Some(parts) = expand(s.ipa) {
             let base = s.dur;
             // shares of the duration: a falling diphthong 55/45, a rising one 30/70, a triphthong 25/45/30
-            let shares: &[f64] = match (parts.len(), is_rising(s.ipa)) {
+            let shares: &[f64] = if o.mandarin_precision && s.pitch.is_some() {
+                match s.ipa {
+                    "iaʊ̠" | "iəʊ̠" | "u̠aɪ" | "u̠eɪ" => &[0.19, 0.60, 0.21],
+                    "ia" | "iɛ" | "iɑ" | "iʊ̠" | "yɛ" | "u̠a" | "u̠ɔ" | "u̠ɑ" | "u̠ə" => &[0.24, 0.76],
+                    "aɪ" | "eɪ" | "aʊ̠" | "əʊ̠" => &[0.69, 0.31],
+                    _ => match (parts.len(), is_rising(s.ipa)) {
+                        (2, false) => &[0.55, 0.45],
+                        (2, true) => &[0.3, 0.7],
+                        (3, _) => &[0.25, 0.45, 0.3],
+                        _ => &[1.0],
+                    }
+                }
+            } else { match (parts.len(), is_rising(s.ipa)) {
                 (2, false) => &[0.55, 0.45],
                 (2, true) => &[0.3, 0.7],
                 (3, _) => &[0.25, 0.45, 0.3],
                 _ => &[1.0],
-            };
+            }};
             for (i, p) in parts.iter().enumerate() {
                 let dur = base * shares.get(i).copied().unwrap_or(1.0);
                 segs.push(Seg { ipa: p, dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: i > 0, aspirated: None, vot: None, short_ramp: None, nasalized: s.nasalized, palatalized: None, breathy: s.breathy, lateral_release: false, glide: None, pitch: s.pitch, word_end: s.word_end && i + 1 == parts.len() });

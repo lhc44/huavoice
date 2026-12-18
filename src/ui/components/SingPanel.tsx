@@ -254,6 +254,7 @@ function SingActions() {
         {value:"v4",label:"V4 · "+t("Calibrated vowels")},
         {value:"v5",label:"V5 · "+t("New voice source")},
         {value:"v6",label:"V6 · "+t("Mandarin diction")},
+        {value:"v8",label:"1.0 · "+t("Precision Mandarin")},
         {value:"v7",label:"V7 · "+t("Refined retroflex")}
       ]} onChange={(v:SongProfile)=>{setProfile(v);setSongProfile(v);if((playing||pending)&&!recording)sing(tune,false,v);}}/>
       {canRecord() && (

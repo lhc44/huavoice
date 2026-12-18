@@ -1,3 +1,5 @@
+import {normalizeMandarinText,correctLexicalTones,explicitShortPinyin} from "../huavoice/language.ts";
+import {refinePrecision} from "../huavoice/precision.ts";
 import {refineRetroflex} from "../huavoice/retroflex.ts";
 import {speechSource,type SpeechSource} from "../huavoice/natural.ts";
 import {mandarinProsody,getMandarinProfile,type MandarinProfile} from "../huavoice/prosody.ts";
@@ -92,9 +94,11 @@ export function transcribe(phrases: { segments: Segment[]; intonation?: string }
   return phrases.map((p) => p.segments.map((s) => (s.stress === 1 ? "ˈ" : s.stress === 2 ? "ˌ" : "") + s.ipa + (s.wordEnd ? " " : "")).join("").trim() + (p.intonation === "question" ? "?" : "")).join(" | ");
 }
 
-export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang; tones?: number[]; mandarinVowels?: boolean; speechSource?: SpeechSource; retroflex?: boolean }): SpokenPlan {
+export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang; tones?: number[]; mandarinVowels?: boolean; speechSource?: SpeechSource; retroflex?: boolean; mandarinPrecision?: boolean }): SpokenPlan {
   const raw = planPhrases(phrases, { ...o, t0: 0 });
-  const plan=o.retroflex?refineRetroflex(raw):raw;
+  const retro=o.retroflex?refineRetroflex(raw):raw;
+  const pureMandarin=phrases.every(p=>p.segments.some(s=>s.pitch?.length)&&!p.segments.some(s=>s.english));
+  const plan=o.mandarinPrecision&&pureMandarin?refinePrecision(retro,o.rate):retro;
   if (o.tones) applyMandarinTones(plan, wordSpans(phrases, plan), o.tones, o.f0);
   const id = engine.schedule({ gestures: plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: plan.segments, end: plan.end },true,o.speechSource);
   current = { plan, offset: null, id, transcription: transcribe(phrases), words: wordSpans(phrases, plan) };
@@ -113,16 +117,19 @@ export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; di
   if (token !== speakToken || !text.trim()) return null;
   const lang = o.lang ?? "zh";
   const mandarin = !o.ipa && (lang === "zh" || isMandarinText(text));
+  const profile=o.profile??getMandarinProfile();
+  const precise=mandarin&&profile==="v8"&&lang==="zh";
+  const input=precise?normalizeMandarinText(text):text;
   let phrases: Phrase[];
   if (o.ipa) phrases = ipaToPhrases(text);
   else {
-    await Promise.all([lang === "en" || mandarin ? g2p.load().catch(() => {}) : null, hasHan(text) ? zh.load() : null]);
+    await Promise.all([lang === "en" || mandarin ? g2p.load().catch(() => {}) : null, hasHan(input) ? zh.load() : null]);
     if (token !== speakToken) return null;
-    phrases = readSpeech(text,lang,o.dialect);
+    phrases = (precise?explicitShortPinyin(input):null)??readSpeech(input,lang,o.dialect);
+    if(precise)phrases=correctLexicalTones(phrases);
   }
   if (!phrases.length) return null;
-  const profile=o.profile??getMandarinProfile();
-  return speakPhrases(mandarin?mandarinProsody(phrases,profile):phrases,{...o,lang,retroflex:mandarin&&profile==="v7",mandarinVowels:mandarin&&["v4","v5","v6","v7"].includes(profile),speechSource:mandarin&&["v5","v6","v7"].includes(profile)&&phrases.some(p=>p.segments.some(s=>s.pitch?.length))?speechSource(o.body):undefined,englishSpeech:o.ipa || (!mandarin && lang === "en")});
+  return speakPhrases(mandarin?mandarinProsody(phrases,profile):phrases,{...o,lang,retroflex:mandarin&&["v7","v8"].includes(profile),mandarinPrecision:mandarin&&profile==="v8",mandarinVowels:mandarin&&["v4","v5","v6","v7","v8"].includes(profile),speechSource:mandarin&&["v5","v6","v7","v8"].includes(profile)&&phrases.some(p=>p.segments.some(s=>s.pitch?.length))?speechSource(o.body):undefined,englishSpeech:o.ipa || (!mandarin && lang === "en")});
 }
 
 /** The player stops speech (Stop, the tab, the body): what is being said, and text still waiting. */

@@ -206,6 +206,7 @@ export interface PlanOptions {
   /** contextual aspiration and weak-vowel timing for English speech or plain IPA Speak input */
   englishSpeech?: boolean;
   mandarinVowels?: boolean;
+  mandarinPrecision?: boolean;
 }
 
 export function planUtterance(segments: Segment[], options: PlanOptions): Plan {
