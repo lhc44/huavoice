@@ -1,4 +1,4 @@
-import {clipLayout,drawClipOverlay,advanceHud,captionFrame,type HudHistory} from "../src/song/clipOverlay.ts";
+import {clipLayout,drawClipOverlay,advanceHud,captionFrame,mouthPlacement,type HudHistory} from "../src/song/clipOverlay.ts";
 import {test,expect} from "bun:test";
 import {dimensions,videoBitrate,captureDpr} from "../src/song/record.ts";
 test("video resolution presets stay identical across desktop and phone",()=>{
@@ -38,4 +38,19 @@ test("rolling captions have real neighbours and preserve repeated characters",()
  expect(lyrics.every(x=>x.y>layout.lyrics!.y&&x.y<layout.lyrics!.y+layout.lyrics!.h)).toBe(true);
  expect(parseFloat(lyrics.find(x=>x.s==="太")!.font.split(" ")[1])).toBeGreaterThan(24);
  expect(captionFrame(["废","废"],1,"score:1",0).key).not.toBe(captionFrame(["废","废"],0,"score:0",0).key);
+});
+
+test("mouth text stays beside the projected mouth and clear of HUD and bottom inset",()=>{
+ for(const [w,h] of [[720,1280],[1080,1920],[1280,720],[900,900]]){
+  const u=Math.min(w,h)/720,layout=clipLayout(w,h,true,false,156*u),a=layout.head,p=layout.panel!;
+  const image={x:a.x+a.w*.1,y:a.y+a.h*.1,w:a.w*.8,h:a.h*.8};
+  expect(layout.lyrics).toBe(null);
+  expect(p.y+p.h<=h-156*u).toBe(true);
+  for(const side of [-1,1] as const)for(const x of [.08,.5,.92]){
+   const anchor={x,y:.67,side},m=mouthPlacement(a,image,anchor,u,300*u,28,16);
+   expect(m.x-m.max/2>=a.x).toBe(true);expect(m.x+m.max/2<=a.x+a.w).toBe(true);
+   expect(m.y>=a.y+38*u&&m.y<=a.y+a.h-38*u).toBe(true);
+   expect(m.y).toBeCloseTo(image.y+anchor.y*image.h-28*u);
+  }
+ }
 });

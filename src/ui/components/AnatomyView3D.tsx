@@ -265,7 +265,16 @@ export function AnatomyView3D(props: { slots?: SlotsFn; info?: InfoFn; showForma
         pet.update(elapsed, [crown.x + r.facing * 7 * crown.cmPx, crown.y + 0.5 * crown.cmPx], crown.cmPx);
         pet.draw(ctx, r.facing, crown.cmPx);
         if(!skin||skinId==="hologram"||skinId==="medical")glow.apply(canvas, ctx, dpr);
-        if(clean)recording.owner?.markSourceFrame(canvas);
+        if(clean){
+          const owner=recording.owner;
+          if(owner?.options.captionMode==="mouth"&&owner.options.subtitles!==false){
+            const face=r.faceView(m,f,a),lip=face.handles(m,f,a).find(h=>h.id==="lips")?.pos;
+            if(lip){
+              const x=face.X(lip),y=face.Y(lip),dx=face.X({x:lip.x+1,y:lip.y})-x;
+              owner.markSourceFrame(canvas,Number.isFinite(x)&&Number.isFinite(y)?{x:x/w,y:y/h,side:Math.abs(dx)<.5?(x<w/2?1:-1):dx>0?1:-1}:null);
+            }else owner.markSourceFrame(canvas);
+          }else owner?.markSourceFrame(canvas);
+        }
       }
       raf = requestAnimationFrame(loop);
     };

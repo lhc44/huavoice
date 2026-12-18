@@ -127,7 +127,16 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
         r.draw(ctx, m, f, a, tele, view, { hover: canEdit ? hoverRef.current : null, drag: canEdit ? (dragRef.current?.id ?? null) : null, showHandles: canEdit&&!clean, dt, formants: formantsRef.current && !clean ? formants : [], slots: clean ? [] : slotsRef.current(m, a, f, formants, tele), info: clean ? [] : info.map((s) => s.toUpperCase()) });
         if(!recording.on||(!recording.owner?.options.stats&&recording.owner?.options.subtitles!==false))overlayRef.current?.(ctx, r, m, f, a, { w, h, dt });
         glow.apply(canvas, ctx, dpr);
-        if(clean)recording.owner?.markSourceFrame(canvas);
+        if(clean){
+          const owner=recording.owner;
+          if(owner?.options.captionMode==="mouth"&&owner.options.subtitles!==false){
+            const face=r,lip=face.handles(m,f,a).find(h=>h.id==="lips")?.pos;
+            if(lip){
+              const x=face.X(lip),y=face.Y(lip),dx=face.X({x:lip.x+1,y:lip.y})-x;
+              owner.markSourceFrame(canvas,Number.isFinite(x)&&Number.isFinite(y)?{x:x/w,y:y/h,side:Math.abs(dx)<.5?(x<w/2?1:-1):dx>0?1:-1}:null);
+            }else owner.markSourceFrame(canvas);
+          }else owner?.markSourceFrame(canvas);
+        }
       }
       raf = requestAnimationFrame(loop);
     };

@@ -13,7 +13,24 @@ export interface ClipStats {
  /** Signed, real samples of the audio graph, reused by the caller. */
  wave?:Float32Array;
 }
-type Box={x:number;y:number;w:number;h:number};
+export type Box={x:number;y:number;w:number;h:number};
+export type MouthAnchor={x:number;y:number;side:1|-1};
+export type MouthPlacement={x:number;y:number;max:number;size:number};
+/** Keep the whole word and its glow inside the head region. Prefer the real
+ * facing direction; if needed fit it in the opposite free margin. */
+export function mouthPlacement(area:Box,image:Box,anchor:MouthAnchor,u:number,width:number,lift:number,gap:number):MouthPlacement{
+ const edge=12*u,sz=48,max=Math.min(150*u,Math.max(48*u,area.w*.23),Math.max(48*u,width)),half=max/2;
+ const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
+ const lx=clamp(image.x+anchor.x*image.w,area.x+edge,area.x+area.w-edge);
+ const ly=clamp(image.y+anchor.y*image.h,area.y+edge,area.y+area.h-edge);
+ const left=lx-gap*u-half,right=lx+gap*u+half;
+ const lo=area.x+edge+half,hi=area.x+area.w-edge-half;
+ const preferred=anchor.side===1?right:left,alternate=anchor.side===1?left:right;
+ // When a mouth is close to the edge, keep the word in the free side margin
+ // rather than dropping it below the character.
+ const x=preferred>=lo&&preferred<=hi?preferred:alternate>=lo&&alternate<=hi?alternate:clamp(preferred,lo,hi);
+ return {x,y:clamp(ly-lift*u,area.y+38*u,area.y+area.h-38*u),max,size:sz};
+}
 export interface ClipLayout {head:Box;panel:Box|null;lyrics:Box|null;top:number;bottom:number;unit:number}
 export interface HudHistory {points:{time:number;hz:number|null}[]}
 export function advanceHud(h:HudHistory,time:number,hz:number|null){
@@ -30,7 +47,7 @@ export function clipLayout(w:number,h:number,info:boolean,sub:boolean,footer:num
  const lyrics=sub?{x:24*u,y:top+head.h,w:head.w-48*u,h:band}:null;
  return {head,panel,lyrics,top,bottom,unit:u};
 }
-export function drawClipOverlay(ctx:CanvasRenderingContext2D,w:number,h:number,layout:ClipLayout,stats:ClipStats|undefined,word:string,info:boolean,sub:boolean,effect:TextEffect,clock:number,footer:number,en:boolean,history?:HudHistory,captionMode:"single"|"rolling"="single",caption?:CaptionFrame|null){
+export function drawClipOverlay(ctx:CanvasRenderingContext2D,w:number,h:number,layout:ClipLayout,stats:ClipStats|undefined,word:string,info:boolean,sub:boolean,effect:TextEffect,clock:number,footer:number,en:boolean,history?:HudHistory,captionMode:"single"|"rolling"|"mouth"="single",caption?:CaptionFrame|null,mouth?:MouthPlacement|null){
  const u=layout.unit,pad=30*u,ink="#dce7e4",quiet="#91a8a4",mint="#8ce8ca",amber="#f2ca85",rail="#29423e";
  const font=(n:number,bold=false,mono=false)=>ctx.font=`${bold?600:400} ${n*u}px ${mono?"ui-monospace, monospace":'system-ui,"Microsoft YaHei",sans-serif'}`;
  const text=(s:string,x:number,y:number,n:number,color:string,bold=false,max?:number,mono=false)=>{font(n,bold,mono);ctx.fillStyle=color;ctx.fillText(s,x,y,max??w-pad*2);};
@@ -72,8 +89,8 @@ export function drawClipOverlay(ctx:CanvasRenderingContext2D,w:number,h:number,l
    text(a.label,cx,cy+r+9*u,wide?13:14,col,false,p.w/3-8*u);ctx.textAlign="left";
   });
  }
- if(sub&&word&&layout.lyrics){
-  const b=layout.lyrics,y=b.y+b.h/2,center=b.x+b.w/2;
+ if(sub&&word&&(layout.lyrics||mouth)){
+  const b=layout.lyrics??layout.head,y=mouth?.y??(b.y+b.h/2),center=b.x+b.w/2;
   // Captions never enter the character canvas or the HUD. Fit every token in
   // its own slot; even very long English words cannot escape the safe zone.
   const drawWord=(value:string,x:number,sz:number,max:number,current:boolean,alpha=1)=>{
@@ -89,7 +106,9 @@ export function drawClipOverlay(ctx:CanvasRenderingContext2D,w:number,h:number,l
    }
    ctx.fillText(value,x,y,max);ctx.restore();
   };
-  if(captionMode==="rolling"&&caption){
+  if(captionMode==="mouth"&&mouth){
+   drawWord(word,mouth.x,mouth.size,mouth.max,true);
+  }else if(captionMode==="rolling"&&caption){
    // Five slots, current word centered and enlarged. Advance from the actual
    // note clock rather than a timer, so repeated characters and ties stay correct.
    const slot=b.w/5,prev=caption.before,next=caption.after;
