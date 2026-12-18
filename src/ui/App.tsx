@@ -83,7 +83,8 @@ function TopBar() {
         }
       />
       <div className="topbar-right">
-        {!inPlugin && <><QuickImport /><Studio /><PronunciationLab /><button className="hv-trigger" onClick={()=>setLocale(locale==="zh"?"en":"zh")}>{locale==="zh"?"English":"简体中文"}</button></>}
+        {!inPlugin && <div className="hv-top-actions"><QuickImport /><Studio /><PronunciationLab /><button className="hv-trigger" onClick={()=>setLocale(locale==="zh"?"en":"zh")}>{locale==="zh"?"English":"简体中文"}</button></div>}
+        <div className="hv-system-controls">
         <label className="volume">
           <span>{t("Volume")}</span>
           <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} style={{ "--pos": `${volume * 100}%` } as React.CSSProperties} />
@@ -105,6 +106,7 @@ function TopBar() {
             </svg>
           </a>
         )}
+        </div>
       </div>
     </header>
   );
@@ -155,7 +157,7 @@ function LeftScreen() {
   const Face = threeD ? AnatomyView3D : AnatomyView;
   return (
     <Screen className="left" focus lead={bestiary ? undefined : <BodyControl />} label={bestiary ? "Live creature airway" : "Live vocal tract"} tools={<ViewToggles />}>
-      <Suspense fallback={null}>
+      <Suspense fallback={<div className="hv-face-loading" role="status">{useLocale.getState().locale==="zh"?"正在加载人物…":"Loading character…"}</div>}>
         {bestiary ? <CreatureView /> : mode === "speak" ? <Face slots={speechSlots} info={speechInfo} overlay={speechWords} /> : mode === "sing" ? <Face info={singInfo} overlay={singWords} /> : mode === "beatbox" ? <Face slots={beatSlots} info={beatInfo} showFormants={false} /> : <Face />}
       </Suspense>
       {mode === "beatbox" && <BeatOverlay />}

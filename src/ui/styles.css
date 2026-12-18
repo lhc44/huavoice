@@ -2921,3 +2921,103 @@ html.in-browser .resize-grip {
 .hv-text-preview{font-weight:700;font-size:18px;white-space:nowrap}.hv-text-preview.rainbow{background:linear-gradient(100deg,#ff77a2,#ffdc70,#6df6c6,#65aaff,#cd94ff);background-clip:text;color:transparent}.hv-text-preview.neon{color:#effcff;text-shadow:0 0 8px #18dfff,0 0 2px #358eff}.hv-text-preview.gold{color:#ffdf95;text-shadow:0 1px #a56d24}.hv-text-preview.white{color:white}
 
 .hv-work-library{display:grid;gap:8px;padding:10px;border:1px solid #285066;background:#0a1d29}.hv-work-library label{display:flex;align-items:center;gap:8px}.hv-work-library select,.hv-work-library input{flex:1;min-width:0;width:0}.hv-work-library small{overflow-wrap:anywhere}
+
+/* HuaVoice responsive P4.3 */
+/* Desktop keeps the instrument wall; wrapping is limited to its top-bar groups. */
+.hv-top-actions,.hv-system-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.hv-top-actions{max-width:100%}
+.hv-system-controls{gap:8px 14px}
+.hv-face-loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--label);font-size:14px;pointer-events:none}
+.hv-modal,.hv-studio{min-width:0;overflow-wrap:anywhere;overscroll-behavior:contain}
+.hv-modal>* , .hv-studio>*{min-width:0}
+.hv-studio header{position:sticky;top:-16px;background:#08141e;z-index:2;padding:8px 0;gap:10px}
+.hv-modal textarea,.hv-modal input[type=file],.hv-modal select{max-width:100%;min-width:0}
+.hv-studio-settings input:not([type=checkbox]):not([type=color]),.hv-studio-settings select{flex:1;max-width:100%;min-width:0}
+.hv-studio-settings label{flex-wrap:wrap}
+.hv-studio-settings input[type=color]{flex:none}
+.hv-take video,.hv-take audio{object-fit:contain}
+@media (max-width: 1100px){
+ .app:not(.in-plugin) .topbar-right{width:100%;justify-content:space-between}
+ .app:not(.in-plugin) .hv-system-controls{justify-content:flex-end}
+}
+@media (max-width:760px){
+ .app:not(.in-plugin){display:flex;flex-direction:column;gap:8px;min-height:100dvh;padding:8px max(8px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+ .app:not(.in-plugin) .topbar{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:3px 0;align-items:start;min-width:0}
+ .app:not(.in-plugin) .brand{margin:0;min-width:0}
+ .app:not(.in-plugin) .wordmark{font-size:20px;letter-spacing:.06em;line-height:1.2}
+ .app:not(.in-plugin) .topbar>.segmented{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%}
+ .app:not(.in-plugin) .topbar>.segmented button{min-height:42px;padding:5px 2px;letter-spacing:0;line-height:1.2;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+ .app:not(.in-plugin) .topbar-right{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+ .app:not(.in-plugin) .hv-top-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .app:not(.in-plugin) .hv-top-actions>.hv-trigger{min-width:0;min-height:38px;white-space:normal;font-size:12px;line-height:1.2;letter-spacing:0;padding:5px 3px;overflow-wrap:anywhere}
+ .app:not(.in-plugin) .hv-system-controls{justify-content:space-between;gap:5px 8px}
+ .app:not(.in-plugin) .volume{flex:1;min-width:0;font-size:12px;gap:6px}
+ .app:not(.in-plugin) .volume input{width:min(95px,24vw);min-width:0}
+ .app:not(.in-plugin) .load{min-width:0;font-size:11px;white-space:normal}
+ .app:not(.in-plugin) .repo-link{flex:none;padding:6px;line-height:0}
+ .app:not(.in-plugin) .wall{grid-template-columns:minmax(0,1fr);min-height:0;gap:8px}
+ .app:not(.in-plugin) .right{gap:8px;min-width:0}
+ .app:not(.in-plugin) .left .screen-head{padding:6px 8px 3px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}
+ .app:not(.in-plugin) .left .body-control{justify-content:space-between;min-width:0;gap:6px}
+ .app:not(.in-plugin) .left .body-control>.segmented{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+ .app:not(.in-plugin) .left .body-control .segmented button{min-height:36px;padding:4px 3px;letter-spacing:0;font-size:13px;white-space:normal}
+ .app:not(.in-plugin) .left .body-pad{flex:none}
+ .app:not(.in-plugin) .left .screen-tools{margin:0;min-width:0;width:100%}
+ .app:not(.in-plugin) .view-toggles{display:flex;width:100%;gap:4px;padding:0;align-items:center}
+ .app:not(.in-plugin) .view-toggles .menu{min-width:0}
+ .app:not(.in-plugin) .view-toggles .menu select{min-height:34px;max-width:124px;font-size:12px;letter-spacing:0;padding-left:6px}
+ .app:not(.in-plugin) .view-toggles .toggle span{display:inline-flex;align-items:center;min-height:34px;padding:4px 6px;letter-spacing:0;font-size:12px}
+ .app:not(.in-plugin) .left .screen-body{flex:none;height:clamp(230px,72vw,400px);min-height:0}
+ .app:not(.in-plugin) .anatomy:not(.interactive):not(.three) canvas{touch-action:pan-y pinch-zoom}
+ .app:not(.in-plugin) .screen-head{gap:6px 8px;padding:8px 10px 0}
+ .app:not(.in-plugin) .screen-tools{min-width:0;max-width:100%;gap:4px}
+ .app:not(.in-plugin) .screen-title{font-size:13px;letter-spacing:.03em}
+ .app:not(.in-plugin) .right .action-bar .screen-body{padding:8px;min-height:0}
+ .app:not(.in-plugin) .act-row{gap:6px;min-width:0}
+ .app:not(.in-plugin) .act-primary{min-height:46px;padding:8px 14px;font-size:16px;gap:8px;flex:0 0 auto}
+ .app:not(.in-plugin) .act-row .menu{min-width:0;max-width:100%;flex:1 1 105px}
+ .app:not(.in-plugin) .act-row .menu select{min-height:42px;width:100%;min-width:0;max-width:100%;font-size:14px;letter-spacing:0;text-overflow:ellipsis}
+ .app:not(.in-plugin) .act-row .chip,.app:not(.in-plugin) .lang-pick .chip{min-height:36px;font-size:13px}
+ .app:not(.in-plugin) .say,.app:not(.in-plugin) .lyrics{padding:6px 10px 10px;min-width:0;overflow-wrap:anywhere}
+ .app:not(.in-plugin) .say-row{flex-wrap:wrap}
+ .app:not(.in-plugin) .say textarea{flex:1 1 100%;height:96px;min-height:80px;resize:vertical}
+ .app:not(.in-plugin) .lyrics textarea{min-height:64px;resize:vertical}
+ .app:not(.in-plugin) textarea,.app:not(.in-plugin) input:not([type=range]):not([type=checkbox]):not([type=color]),.app:not(.in-plugin) .hv-modal select,.app:not(.in-plugin) .hv-studio select{font-size:16px}
+ .app:not(.in-plugin) .say .transcription{white-space:normal;overflow-wrap:anywhere}
+ .app:not(.in-plugin) .lyrics .syllables{max-height:180px}
+ .app:not(.in-plugin) .syl{min-height:32px}
+ .app:not(.in-plugin) .enc-tabs .enc-tab{min-height:36px}
+ .app:not(.in-plugin) .s-keys .keys{min-height:100px}
+ .app:not(.in-plugin) .s-roll .screen-body{min-height:210px}
+ .app:not(.in-plugin) .s-chart .chart-scroll,.app:not(.in-plugin) .s-seq .screen-body{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain}
+ .app:not(.in-plugin) .hv-backdrop{padding:8px;align-items:center}
+ .app:not(.in-plugin) .hv-modal{width:100%;max-height:calc(100dvh - 16px);padding:12px;gap:10px}
+ .app:not(.in-plugin) .hv-modal header{position:sticky;top:-12px;z-index:2;background:#08141e;padding:8px 0;gap:8px}
+ .app:not(.in-plugin) .hv-modal h2{font-size:18px}
+ .app:not(.in-plugin) .hv-modal button,.app:not(.in-plugin) .hv-studio button{min-height:42px;max-width:100%;padding:7px 10px;font-size:14px;white-space:normal}
+ .app:not(.in-plugin) .hv-modal .hv-actions button,.app:not(.in-plugin) .hv-studio .hv-actions button{flex:1 1 120px}
+ .app:not(.in-plugin) .hv-modal textarea{font-size:16px;min-height:96px}
+ .app:not(.in-plugin) .hv-studio{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));top:auto;width:auto;max-height:calc(84dvh - env(safe-area-inset-bottom));padding:12px;gap:10px}
+ .app:not(.in-plugin) .hv-studio header{top:-12px}
+ .app:not(.in-plugin) .hv-studio select,.app:not(.in-plugin) .hv-studio input:not([type=range]):not([type=checkbox]):not([type=color]){min-height:40px}
+ .app:not(.in-plugin) .hv-studio-settings input[type=checkbox]{width:20px;height:20px}
+ .app:not(.in-plugin) .hv-take video,.app:not(.in-plugin) .hv-take audio{max-height:28dvh}
+ .app:not(.in-plugin) input[type=range]{min-height:24px}
+ .app:not(.in-plugin) input[type=range]::-webkit-slider-thumb{width:18px;height:22px;margin-top:-10px}
+ .app:not(.in-plugin) input[type=range]::-moz-range-thumb{width:18px;height:22px}
+}
+@media (max-width:640px){
+ .app:not(.in-plugin) .right-play,.app:not(.in-plugin) .right-speak,.app:not(.in-plugin) .right-sing,.app:not(.in-plugin) .right-beatbox{grid-template-columns:minmax(0,1fr)}
+ .app:not(.in-plugin) .right-speak .s-chart .screen-body{min-height:0}
+}
+@media (max-width:360px){
+ .app:not(.in-plugin) .hv-top-actions>.hv-trigger{font-size:11px}
+ .app:not(.in-plugin) .view-toggles .toggle span{padding:3px 4px;font-size:11px}
+}
+@media (orientation:landscape) and (max-height:540px) and (min-width:761px) and (max-width:1100px) and (pointer:coarse){
+ .app:not(.in-plugin) .wall{grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start}
+ .app:not(.in-plugin) .left{position:sticky;top:8px}
+ .app:not(.in-plugin) .left .screen-body{min-height:0;height:clamp(190px,55dvh,300px)}
+ .app:not(.in-plugin) .right{gap:8px}
+ .app:not(.in-plugin) .hv-studio{top:8px;bottom:8px;max-height:none;width:min(420px,60vw)}
+}

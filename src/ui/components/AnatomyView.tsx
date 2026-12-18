@@ -242,7 +242,7 @@ export function AnatomyView(props: { slots?: SlotsFn; info?: InfoFn; showFormant
   };
 
   return (
-    <div ref={wrapRef} className="anatomy" data-hover={interactive ? (hover ?? undefined) : undefined}>
+    <div ref={wrapRef} className={interactive?"anatomy interactive":"anatomy"} data-hover={interactive ? (hover ?? undefined) : undefined}>
       <canvas
         ref={canvasRef}
         onPointerDown={onDown}
