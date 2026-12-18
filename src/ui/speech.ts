@@ -1,3 +1,4 @@
+import {blendVowels,comfortSource} from "../huavoice/softVoice.ts";
 import {normalizeMandarinText,correctLexicalTones,explicitShortPinyin} from "../huavoice/language.ts";
 import {refinePrecision} from "../huavoice/precision.ts";
 import {refineRetroflex} from "../huavoice/retroflex.ts";
@@ -98,8 +99,9 @@ export function transcribe(phrases: { segments: Segment[]; intonation?: string }
 }
 
 export interface SpeechRenderPlan {plan:Plan;source?:SpeechSource}
-export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang; tones?: number[]; mandarinVowels?: boolean; speechSource?: SpeechSource; retroflex?: boolean; mandarinPrecision?: boolean; onPrepared?:(render:SpeechRenderPlan)=>void }): SpokenPlan {
-  const raw = planPhrases(phrases, { ...o, t0: 0 });
+export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean; lang?: Lang; tones?: number[]; mandarinVowels?: boolean; speechSource?: SpeechSource; retroflex?: boolean; mandarinPrecision?: boolean; comfort?:boolean; onPrepared?:(render:SpeechRenderPlan)=>void }): SpokenPlan {
+  const calibrated = planPhrases(phrases, { ...o, t0: 0 });
+  const raw=o.comfort&&phrases.some(p=>p.segments.some(s=>s.pitch?.length&&s.wordEnd&&["i","y","a","ɤ"].includes(s.ipa)))?blendVowels(calibrated,planPhrases(phrases,{...o,t0:0,mandarinVowels:false})):calibrated;
   const retro=o.retroflex?refineRetroflex(raw):raw;
   const pureMandarin=phrases.every(p=>p.segments.some(s=>s.pitch?.length)&&!p.segments.some(s=>s.english));
   const plan=o.mandarinPrecision&&pureMandarin?refinePrecision(retro,o.rate):retro;
@@ -123,7 +125,7 @@ export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; di
   const lang = o.lang ?? "zh";
   const mandarin = !o.ipa && (lang === "zh" || isMandarinText(text));
   const profile=o.profile??getMandarinProfile();
-  const precise=mandarin&&profile==="v8"&&lang==="zh";
+  const precise=mandarin&&["v8","v9"].includes(profile)&&lang==="zh";
   const input=precise?normalizeMandarinText(text):text;
   let phrases: Phrase[];
   if (o.ipa) phrases = ipaToPhrases(text);
@@ -135,7 +137,7 @@ export async function speakText(text: string, o: { ipa: boolean; lang?: Lang; di
   }
   if (!phrases.length) return null;
   const prepared=mandarin?mandarinProsody(phrases,profile):phrases;
-  const options={...o,lang,retroflex:mandarin&&["v7","v8"].includes(profile),mandarinPrecision:mandarin&&profile==="v8",mandarinVowels:mandarin&&["v4","v5","v6","v7","v8"].includes(profile),speechSource:mandarin&&["v5","v6","v7","v8"].includes(profile)&&phrases.some(p=>p.segments.some(s=>s.pitch?.length))?speechSource(o.body):undefined,englishSpeech:o.ipa || (!mandarin && lang === "en")};
+  const options={...o,lang,retroflex:mandarin&&["v7","v8","v9"].includes(profile),mandarinPrecision:mandarin&&["v8","v9"].includes(profile),comfort:mandarin&&profile==="v9",mandarinVowels:mandarin&&["v4","v5","v6","v7","v8","v9"].includes(profile),speechSource:mandarin&&["v5","v6","v7","v8","v9"].includes(profile)&&phrases.some(p=>p.segments.some(s=>s.pitch?.length))?(profile==="v9"?comfortSource(o.body):speechSource(o.body)):undefined,englishSpeech:o.ipa || (!mandarin && lang === "en")};
   if(!o.beforeSchedule)return speakPhrases(prepared,options);
   const draft=speakPhrases(prepared,{...options,onPrepared:()=>{}});
   if(!draft.plan.segments.length||!draft.plan.gestures.length||draft.plan.gestures.length>4000||draft.plan.end>300)throw Error("朗读为空或超过单次录制上限");

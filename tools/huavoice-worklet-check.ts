@@ -1,3 +1,4 @@
+import {blendVowels,comfortSource} from "../src/huavoice/softVoice.ts";
 /** Execute the actual worklet class against the real WASM, with a mocked MessagePort.
  * No browser microphone, no network, no neural audio. bun tools/huavoice-worklet-check.ts [voice] [profile]
  */
@@ -13,7 +14,7 @@ import type {ToWorklet} from "../src/worklet/protocol.ts";
 const FS=32000;
 const voice=process.argv[2]??"female",profile=(process.argv[3]??"v6") as MandarinProfile;
 const scenario=process.argv[4]??"speech";
-if(!["male","female","child"].includes(voice)||!["v4","v5","v6","v7","v8"].includes(profile))throw Error("bad args");
+if(!["male","female","child"].includes(voice)||!["v4","v5","v6","v7","v8","v9"].includes(profile))throw Error("bad args");
 const body={female:voice==="female"?1:0,child:voice==="child"?1:0},base=voice==="female"?205:voice==="child"?260:110;
 await initChimera(readFileSync("src/wasm/chimera.wasm"));
 call("zhLoad",{text:gunzipSync(readFileSync("public/data/mandarin.txt.gz")).toString()});
@@ -27,9 +28,11 @@ send({type:"telemetry",enabled:false});
 const text=scenario==="precision"?"连声叫，脸生脚，联系声音交换。":scenario==="retroflex"?"知吃诗，陈实城市。":scenario==="song-full"?"送别（整曲）":scenario==="song"?"送别（首句）":"你好，今天我们一起回家。";
 const p=call<Phrase[]>("speakPhrases",{text,lang:"en",forceMandarin:true});
 const phrases=mandarinProsody(p,profile);
-let plan=call<Plan>("planPhrases",{phrases,options:{body,f0:base,rate:1,t0:0,mandarinVowels:true,mandarinPrecision:profile==="v8"}});
-if(profile==="v7"||profile==="v8")plan=refineRetroflex(plan);
-if(profile==="v8")plan=refinePrecision(plan);
+const opts={body,f0:base,rate:1,t0:0,mandarinVowels:true,mandarinPrecision:profile==="v8"||profile==="v9"};
+let plan=call<Plan>("planPhrases",{phrases,options:opts});
+if(profile==="v9")plan=blendVowels(plan,call<Plan>("planPhrases",{phrases,options:{...opts,mandarinVowels:false}}));
+if(profile==="v7"||profile==="v8"||profile==="v9")plan=refineRetroflex(plan);
+if(profile==="v8"||profile==="v9")plan=refinePrecision(plan);
 let songPatch:undefined|Partial<import("../src/wasm/types.ts").VoiceSource>;
 let scoreNotes:number|undefined;
 if(scenario==="song"||scenario==="song-full"){
@@ -38,11 +41,11 @@ if(scenario==="song"||scenario==="song-full"){
  const d=DEMO_SONGS.find(s=>s.name==="送别")!;
  const sy=lyricsToSyllables(d.lyrics,"zh");
  const notes=d.notes.slice(0,scenario==="song-full"?d.notes.length:4).map(([midi,beats],i)=>({midi:midi+d.octave[voice as "male"|"female"|"child"]*12,beats,syl:sy[i]}));
- const r=prepareSong(notes,{body,bpm:d.bpm,t0:.35,vibrato:35},profile as "v4"|"v5"|"v6"|"v7"|"v8");
+ const r=prepareSong(notes,{body,bpm:d.bpm,t0:.35,vibrato:35},profile as "v4"|"v5"|"v6"|"v7"|"v8"|"v9");
  plan=r.plan;songPatch=r.source;scoreNotes=notes.length;
 }
 if(plan.gestures.length>4000||plan.segments.some(s=>s.kind==="?"))throw Error("invalid plan");
-const patch=scenario.startsWith("song")?songPatch:profile==="v4"?undefined:speechSource(body);
+const patch=scenario.startsWith("song")?songPatch:profile==="v4"?undefined:profile==="v9"?comfortSource(body):speechSource(body);
 const schedule={type:"schedule",gestures:plan.gestures,segments:plan.segments,end:plan.end,id:1,replace:true,speechSource:patch} as const;
 send(schedule);
 if(!!w.speechSource!==!!patch)throw Error("source override not received");

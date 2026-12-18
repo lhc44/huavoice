@@ -1,3 +1,4 @@
+import {playImportedSong,useImportedSong,clearImportedProject,stopImport} from "../../huavoice/play.ts";
 import {useT} from "../../huavoice/i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { inPlugin } from "../../audio/pluginBridge.ts";
@@ -153,19 +154,20 @@ function SongControls() {
  */
 function SingActions() {
   const start=useStore(s=>s.start),playing=useSing(s=>s.playing),tune=useSing(s=>s.tune),setTune=useSing(s=>s.setTune);
+  const imported=useImportedSong(s=>s.song);
   const [pending,setPending]=useState(false);
   const request=useRef(0);
   const sing=(id:string)=>{
     const n=++request.current;setPending(true);
-    void playTune(id,useStore.getState().body,async()=>{await start();if(!useStore.getState().started)throw Error("no audio");})
+    void (id==="hvf"&&imported?playImportedSong(imported):playTune(id,useStore.getState().body,async()=>{await start();if(!useStore.getState().started)throw Error("no audio");}))
       .catch(console.error).finally(()=>{if(request.current===n)setPending(false);});
   };
-  const stop=()=>{request.current++;setPending(false);stopSinging();};
-  const press=()=>playing||pending?stop():sing(tune);
+  const stop=()=>{request.current++;setPending(false);stopImport();};
+  const press=()=>playing||pending?stop():sing(imported?"hvf":tune);
   useEffect(()=>()=>{request.current++;},[]);
   return <ActionBar label="Song" onSpace={press}>
     <PrimaryButton label="Sing" playing={!!playing||pending} busy={pending?"Preparing…":null} onClick={press}/>
-    <Menu label="Tune" icon="note" value={tune} options={TUNES.map(t=>({value:t.id,label:t.name}))} onChange={id=>{setTune(id);if(playing||pending)sing(id);}}/>
+    <Menu label="Tune" icon="note" value={imported?"hvf":tune} options={[...(imported?[{value:"hvf",label:imported.title}]:[]),...TUNES.map(t=>({value:t.id,label:t.name}))]} onChange={id=>{if(id==="hvf")return;clearImportedProject();setTune(id);if(playing||pending)sing(id);}}/>
   </ActionBar>;
 }
 

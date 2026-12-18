@@ -1,3 +1,4 @@
+import {COMFORT_SPEECH_REGISTER} from "./softVoice.ts";
 /** V3: Mandarin-only, experimentally tuned prosody, independent of physical vowel fitting.
  * Preserve lexical tone ordering/sandhi; use a centred register, gradual coarticulation,
  * tone-dependent vowel durations and shorter phrase boundaries. V2 remains the control.
@@ -6,10 +7,14 @@
 import {precisionPhrases} from "./precision.ts";
 import {naturalPhrases} from "./natural.ts";
 import type {Phrase} from "../wasm/types.ts";
-export type MandarinProfile = "v2"|"v3"|"v4"|"v5"|"v6"|"v7"|"v8";
+export type MandarinProfile = "v2"|"v3"|"v4"|"v5"|"v6"|"v7"|"v8"|"v9";
 export function mandarinProsody(phrases:Phrase[],profile:MandarinProfile):Phrase[]{
  if(profile==="v2")return phrases;
- if(profile==="v8")return precisionPhrases(naturalPhrases(phrases,true));
+ if(profile==="v8"||profile==="v9"){
+  const p=precisionPhrases(naturalPhrases(phrases,true));
+  if(profile==="v8")return p;
+  return p.map(q=>({...q,segments:q.segments.map(s=>s.pitch?.length?{...s,pitch:s.pitch.map(([t,st])=>[t,st+COMFORT_SPEECH_REGISTER] as [number,number])}:s)}));
+ }
  if(profile==="v6"||profile==="v7")return naturalPhrases(phrases,profile==="v7");
  return phrases.map(p=>{
   if(!p.segments.some(s=>s.pitch?.length))return p;
@@ -38,5 +43,5 @@ export function mandarinProsody(phrases:Phrase[],profile:MandarinProfile):Phrase
 }
 
 /** Keep a listener's chosen profile for normal speech; laboratory previews override it. */
-export function getMandarinProfile():MandarinProfile{return "v8";}
+export function getMandarinProfile():MandarinProfile{return "v9";}
 export function setMandarinProfile(v:MandarinProfile){try{localStorage.setItem("huavoice.mandarinProfile",v);}catch{}}

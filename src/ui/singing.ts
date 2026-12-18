@@ -421,12 +421,15 @@ engine.onPlanned((m) => {
 /** Play an imported score through the same timeline and Stop lifecycle as preset tunes. */
 export async function scheduleImportedPlan(plan:Plan,events:{midi:number;t0:number;t1:number;syl:Syllable}[],source?:Partial<VoiceSource>,hooks:TuneHooks={}){
   stopSinging();
+  const importToken=demoToken;
   await hooks.onStart?.();
+  if(importToken!==demoToken)return false;
   const id=engine.schedule(plan,true,source), parent:number[]=[];
   events.forEach((n,i)=>parent.push(n.syl.melisma&&i>0?parent[i-1]:i));
   const syllables=events.map(n=>n.syl);
   demoRun={id,times:events.map(n=>[n.t0,n.t1]),midi:events.map(n=>n.midi),text:syllables.map(n=>n.text),shown:parent.map(i=>written(syllables[i])),parent,from:events.map((_,i)=>i),end:plan.end,offset:null,hooks};
   useSing.setState({syllables,playing:"hvf",at:-1,cursor:0});
+  return true;
 }
 /**
  * Sing the lyrics to tune `id` (after `ready`, e.g. audio startup, resolves; unless stopped
