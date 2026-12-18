@@ -54,3 +54,25 @@ test("mouth text stays beside the projected mouth and clear of HUD and bottom in
   }
  }
 });
+
+import {safeFrame} from "../src/song/record.ts";
+import {mixedSample} from "../src/huavoice/mix.ts";
+test("Douyin portrait preserves resolution and puts entire composition inside safe area",()=>{
+ expect(dimensions("douyin","1080p")).toEqual([1080,1920]);
+ expect(dimensions("douyin")).toEqual([720,1280]);
+ expect(safeFrame({ratio:"9:16"},720,1280)).toEqual({scale:1,x:0,y:0});
+ for(const [w,h] of [[720,1280],[1080,1920]]){
+  const f=safeFrame({ratio:"douyin"},w,h);
+  expect(f.x/w).toBeGreaterThan(.1);
+  expect((f.x+w*f.scale)/w).toBeLessThan(.81);
+  expect(f.y/h).toBeCloseTo(.1);
+  expect((f.y+h*f.scale)/h).toBeLessThan(.8);
+ }
+});
+test("backing gains preserve ordinary samples and softly limit overload",()=>{
+ expect(mixedSample(.3,.4,1,.25)).toBeCloseTo(.4);
+ expect(mixedSample(.5,.7,1,0)).toBe(.5);
+ expect(mixedSample(.5,.7,0,1)).toBe(.7);
+ expect(mixedSample(1,1,1,1)).toBeLessThanOrEqual(1);
+ expect(mixedSample(-1,-1,1,1)).toBeGreaterThanOrEqual(-1);
+});

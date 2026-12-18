@@ -9,8 +9,12 @@ import {clipLayout,drawClipOverlay,advanceHud,mouthPlacement,type MouthAnchor,ty
 
 export type TextEffect="classic"|"rainbow"|"neon"|"gold"|"white";
 export type VideoQuality="720p"|"1080p";
-export interface ClipOptions {captionPosition?:"mouth"|"bottom";captionMode?:"mouth"|"single"|"rolling";mouthLift?:number;mouthGap?:number;bottomInset?:number;headScale?:number;info?:boolean;english?:boolean;stats?:()=>ClipStats;quality?:VideoQuality;ratio?:"9:16"|"16:9"|"1:1";title?:string;watermark?:boolean;background?:string;subtitles?:boolean;textEffect?:TextEffect}
+export interface ClipOptions {captionPosition?:"mouth"|"bottom";captionMode?:"mouth"|"single"|"rolling";mouthLift?:number;mouthGap?:number;bottomInset?:number;headScale?:number;info?:boolean;english?:boolean;stats?:()=>ClipStats;quality?:VideoQuality;ratio?:"9:16"|"16:9"|"1:1"|"douyin";safeScale?:number;title?:string;watermark?:boolean;background?:string;subtitles?:boolean;textEffect?:TextEffect}
 export const dimensions=(ratio:ClipOptions["ratio"],quality:VideoQuality="720p")=>quality==="1080p"?(ratio==="16:9"?[1920,1080]:ratio==="1:1"?[1080,1080]:[1080,1920]):(ratio==="16:9"?[1280,720]:ratio==="1:1"?[900,900]:[720,1280]);
+export function safeFrame(o:ClipOptions,w:number,h:number){
+ const k=o.ratio==="douyin"?Math.max(.58,Math.min(.76,o.safeScale??.68)):1;
+ return {scale:k,x:o.ratio==="douyin"?w*(1-k)*.36:0,y:o.ratio==="douyin"?h*.10:0};
+}
 export const videoBitrate=(quality:VideoQuality="720p")=>quality==="1080p"?8_000_000:5_000_000;
 
 /** the band at the foot that holds the wordmark */
@@ -95,6 +99,7 @@ export class Clip {
     const scale=this.options.quality==="1080p"?1.5:1;
     const footer=clipFooter(this.options,W,H);
     const inset=clipBottomInset(this.options,W,H),mouthMode=this.options.captionMode==="mouth"&&this.options.subtitles!==false&&!!this.options.stats;
+    const safe=safeFrame(this.options,W,H);
     const layout=clipLayout(W,H,this.options.info===true,bottomCaption(this.options),footer+inset);
     this.frame.width = W;
     this.frame.height = H;
@@ -102,10 +107,12 @@ export class Clip {
     let lastDraw=-Infinity,lastWord="",lastWordAt=-Infinity,lastCaption:CaptionFrame|null=null;const origin=performance.now();const history:HudHistory={points:[]};
     const draw = (now=performance.now()) => {
       if(now-lastDraw<30){this.raf=requestAnimationFrame(draw);return;}lastDraw=now;
+      ctx.setTransform(1,0,0,1,0,0);
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1;
       ctx.fillStyle = this.options.background??"#000";
       ctx.fillRect(0, 0, W, H);
+      ctx.setTransform(safe.scale,0,0,safe.scale,safe.x,safe.y);
       const stats=this.options.stats?.();let mouth:MouthPlacement|null=null;
       const src = source();
       const sw = src?.width ?? 0, sh = src?.height ?? 0;
@@ -125,6 +132,7 @@ export class Clip {
       drawClipOverlay(ctx,W,H,layout,stats,lastWord,this.options.info===true,this.options.subtitles!==false&&!!this.options.stats,this.options.textEffect??"classic",clock,footer+inset,!!this.options.english,history,this.options.captionMode??"single",lastCaption,mouth);
       if(footer){ctx.fillStyle="#dce7e4";ctx.font=`500 ${24*scale}px system-ui, sans-serif`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(this.options.title||"华声 HuaVoice",W/2,H-inset-footer*(this.options.title&&this.options.watermark!==false?.63:.5),W*.92);
       if(this.options.watermark!==false&&this.options.title){ctx.fillStyle="#91a8a4";ctx.font=`${14*scale}px system-ui, sans-serif`;ctx.fillText("HuaVoice · Mandarin 1.0",W/2,H-inset-footer*.27);}}
+      ctx.setTransform(1,0,0,1,0,0);
       (this.video[0] as CanvasCaptureMediaStreamTrack|undefined)?.requestFrame?.();
       this.raf = requestAnimationFrame(draw);
     };
